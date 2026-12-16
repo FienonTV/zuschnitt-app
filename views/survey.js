@@ -125,7 +125,7 @@ async function measureView(el, id, app) {
   const applyTf = () => { inner.style.transform = `translate(${S.tf.x}px,${S.tf.y}px) scale(${S.tf.s})`; };
   const fitView = () => {
     const W = stage.clientWidth || 800, H = stage.clientHeight || 500;
-    const x0 = leftX - fs * 4.6, y0 = topY - fs * 3.2, x1 = Math.max(...panels.map((p) => p.x + p.w)) + fs, y1 = Math.max(...panels.map((p) => p.y + p.h)) + fs;
+    const maxH = Math.max(0, ...Object.values(D.cols).map((c) => (c.holes || []).length)), x0 = leftX - fs * 4.6, y0 = topY - fs * (3.4 + maxH * 0.95), x1 = Math.max(...panels.map((p) => p.x + p.w)) + fs, y1 = Math.max(...panels.map((p) => p.y + p.h)) + fs;
     const s = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.97; S.tf = { s, x: (W - (x1 - x0) * s) / 2 - x0 * s, y: (H - (y1 - y0) * s) / 2 - y0 * s }; applyTf();
   };
   const zoomAt = (f, cx, cy) => { const t = S.tf, ns = Math.min(8, Math.max(0.1, t.s * f)); const k = ns / t.s; S.tf = { s: ns, x: cx - (cx - t.x) * k, y: cy - (cy - t.y) * k }; applyTf(); };
@@ -150,6 +150,11 @@ async function measureView(el, id, app) {
     const botY = Math.max(...panels.map((p) => p.y + p.h));
     for (const c of D.secs) { const x = Math.min(...panels.filter((p) => p.c === c).map((p) => p.x)) - fs * 0.35; s += `<line x1="${x}" y1="${topY - fs * 0.4}" x2="${x}" y2="${botY + fs * 0.4}" stroke="#b91c1c" stroke-width="${fs * 0.16}" stroke-dasharray="${fs * 0.6} ${fs * 0.4}" pointer-events="none"/>`; }
     for (let c = 0; c < nCols; c++) { const on = S.mode === 'col' && S.col === c; const w = fs * 3.2; s += `<g data-col="${c}" style="cursor:pointer"><rect x="${colX[c] - w / 2}" y="${topY - fs * 2.6}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.cols[c]?.w > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${colX[c]}" y="${topY - fs * 1.25}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.cols[c]?.w > 0 ? '#fff' : '#1d2330'}" pointer-events="none">S${c + 1}</text></g>`; }
+    // Bohrmaße je Spalte über dem Spaltennamen: von links "150", von rechts ".150"
+    for (let c = 0; c < nCols; c++) {
+      const col = D.cols[c], hs = (col?.holes || []).slice().sort((a, b) => (a.from === 'R') - (b.from === 'R') || (a.from === 'R' ? b.mm - a.mm : a.mm - b.mm)); if (!hs.length) continue;
+      hs.forEach((h, i) => { s += `<text x="${colX[c]}" y="${topY - fs * 3.0 - i * fs * 0.95}" font-size="${fs * 0.8}" text-anchor="middle" font-weight="700" fill="#b91c1c" pointer-events="none">${h.from === 'R' ? '.' : ''}${r1(h.mm)}</text>`; });
+    }
     for (let r = 0; r < nRows; r++) { const on = S.mode === 'row' && S.row === r; const w = fs * 3.0; s += `<g data-row="${r}" style="cursor:pointer"><rect x="${leftX - w - fs * 0.4}" y="${rowY[r] - fs * 0.95}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : rowKnown(r) ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${leftX - w / 2 - fs * 0.4}" y="${rowY[r] + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : rowKnown(r) ? '#fff' : '#1d2330'}" pointer-events="none">Z${r + 1}</text></g>`; }
     ov.innerHTML = s;
   }
