@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxqeq339';
-import { get, post, put, del } from '../lib/api.js?v=mxqeq339';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqeq339';
-import { importPlan } from '../lib/planimport.js?v=mxqeq339';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxqeq339';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqeq339';
+import { esc, num } from '../lib/util.js?v=mxqexa6h';
+import { get, post, put, del } from '../lib/api.js?v=mxqexa6h';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqexa6h';
+import { importPlan } from '../lib/planimport.js?v=mxqexa6h';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxqexa6h';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqexa6h';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -80,13 +80,19 @@ async function siteView(el, id, app) {
 // ---------------- Ansicht vermessen ----------------
 async function measureView(el, id, app) {
   const V = await get('/api/sv/views/' + id); const D = V.data; D.cols ||= {}; D.rows ||= {}; D.plates ||= {}; D.off ||= {}; D.raster ||= []; D.meta ||= {}; D.secs ||= [];
-  const panels = D.panels || [];
+  const basePanels = D.panels || []; let panels = basePanels, colX = [], rowY = [], topY = 0, leftX = 0;
   const S = { bg: localStorage.getItem('svbg') === '1', mode: 'col', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
-  const nCols = Math.max(-1, ...panels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...panels.map((p) => p.r)) + 1;
-  const colX = [...Array(nCols)].map((_, c) => { const xs = panels.filter((p) => p.c === c).map((p) => p.x + p.w / 2).sort((a, b) => a - b); return xs.length ? xs[Math.floor(xs.length / 2)] : 0; });
-  const rowY = [...Array(nRows)].map((_, r) => { const ys = panels.filter((p) => p.r === r).map((p) => p.y + p.h / 2).sort((a, b) => a - b); return ys.length ? ys[Math.floor(ys.length / 2)] : 0; });
-  const topY = Math.min(...panels.map((p) => p.y)), leftX = Math.min(...panels.map((p) => p.x));
-  const medH = panels.map((p) => p.h).sort((a, b) => a - b)[Math.floor(panels.length / 2)] || 30;
+  const nCols = Math.max(-1, ...basePanels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...basePanels.map((p) => p.r)) + 1;
+  const medW0 = basePanels.map((p) => p.w).sort((a, b) => a - b)[Math.floor(basePanels.length / 2)] || 60;
+  // Abschnitte werden in der Darstellung auseinandergezogen (Abstand), jeder Abschnitt bekommt eigene Zeilenmarken
+  const layout = () => {
+    const gap = medW0 * 0.9; panels = basePanels.map((p) => { const o = secOf(D, p.c) * gap; return o ? { ...p, x: p.x + o } : p; });
+    colX = [...Array(nCols)].map((_, c) => { const xs = panels.filter((p) => p.c === c).map((p) => p.x + p.w / 2).sort((a, b) => a - b); return xs.length ? xs[Math.floor(xs.length / 2)] : 0; });
+    rowY = [...Array(nRows)].map((_, r) => { const ys = panels.filter((p) => p.r === r).map((p) => p.y + p.h / 2).sort((a, b) => a - b); return ys.length ? ys[Math.floor(ys.length / 2)] : 0; });
+    topY = Math.min(...panels.map((p) => p.y)); leftX = Math.min(...panels.map((p) => p.x));
+  };
+  layout();
+  const medH = basePanels.map((p) => p.h).sort((a, b) => a - b)[Math.floor(panels.length / 2)] || 30;
   const fs = Math.max(8, Math.min(V.imgW / 120, medH * 0.42));
   const secStarts = () => [0, ...D.secs]; const rk = (r, i) => (i ? `${r}_${i}` : `${r}`);
   const rowKnown = (r) => secStarts().every((_, i) => D.rows[rk(r, i)]?.h > 0 || !panels.some((p) => p.r === r && secOf(D, p.c) === i));
@@ -142,14 +148,21 @@ async function measureView(el, id, app) {
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
     const botY = Math.max(...panels.map((p) => p.y + p.h));
-    for (const c of D.secs) { const x = Math.min(...panels.filter((p) => p.c === c).map((p) => p.x)) - fs * 0.35; s += `<line x1="${x}" y1="${topY - fs * 0.4}" x2="${x}" y2="${botY + fs * 0.4}" stroke="#b91c1c" stroke-width="${fs * 0.16}" stroke-dasharray="${fs * 0.6} ${fs * 0.4}" pointer-events="none"/>`; }
     for (let c = 0; c < nCols; c++) { const on = S.mode === 'col' && S.col === c; const w = fs * 3.2; s += `<g data-col="${c}" style="cursor:pointer"><rect x="${colX[c] - w / 2}" y="${topY - fs * 2.6}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.cols[c]?.w > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${colX[c]}" y="${topY - fs * 1.25}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.cols[c]?.w > 0 ? '#fff' : '#1d2330'}" pointer-events="none">S${c + 1}</text></g>`; }
     // Bohrmaße je Spalte über dem Spaltennamen: von links "150." (Punkt rechts), von rechts ".150" (Punkt links)
     for (let c = 0; c < nCols; c++) {
       const col = D.cols[c], hs = (col?.holes || []).slice().sort((a, b) => (a.from === 'R') - (b.from === 'R') || (a.from === 'R' ? b.mm - a.mm : a.mm - b.mm)); if (!hs.length) continue;
       hs.forEach((h, i) => { s += `<text x="${colX[c]}" y="${topY - fs * 3.0 - i * fs * 0.95}" font-size="${fs * 0.8}" text-anchor="middle" font-weight="700" fill="#b91c1c" pointer-events="none">${h.from === 'R' ? '.' : ''}${r1(h.mm)}${h.from === 'R' ? '' : '.'}</text>`; });
     }
-    for (let r = 0; r < nRows; r++) { const on = S.mode === 'row' && S.row === r; const w = fs * 3.0; s += `<g data-row="${r}" style="cursor:pointer"><rect x="${leftX - w - fs * 0.4}" y="${rowY[r] - fs * 0.95}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : rowKnown(r) ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${leftX - w / 2 - fs * 0.4}" y="${rowY[r] + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : rowKnown(r) ? '#fff' : '#1d2330'}" pointer-events="none">Z${r + 1}</text></g>`; }
+    secStarts().forEach((c0, si) => {
+      const c1 = (secStarts()[si + 1] ?? nCols) - 1, inSec = panels.filter((p) => p.c >= c0 && p.c <= c1); if (!inSec.length) return; const sx = Math.min(...inSec.map((p) => p.x));
+      if (secStarts().length > 1) s += `<text x="${sx}" y="${topY - fs * 3.0 - Math.max(0, ...Object.values(D.cols).map((c) => (c.holes || []).length)) * fs * 0.95 - fs * 0.5}" font-size="${fs * 1.1}" font-weight="800" fill="#475569" pointer-events="none">Abschnitt ${si + 1}</text>`;
+      for (let r = 0; r < nRows; r++) {
+        const ps = inSec.filter((p) => p.r === r); if (!ps.length) continue; const ys = ps.map((p) => p.y + p.h / 2).sort((a, b) => a - b), ry = ys[Math.floor(ys.length / 2)];
+        const on = S.mode === 'row' && S.row === r; const w = fs * 3.0; const known = D.rows[rk(r, si)]?.h > 0;
+        s += `<g data-row="${r}" style="cursor:pointer"><rect x="${sx - w - fs * 0.4}" y="${ry - fs * 0.95}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : known ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${sx - w / 2 - fs * 0.4}" y="${ry + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : known ? '#fff' : '#1d2330'}" pointer-events="none">Z${r + 1}</text></g>`;
+      }
+    });
     ov.innerHTML = s;
   }
   function drawSummary() {
@@ -165,6 +178,7 @@ async function measureView(el, id, app) {
       side.innerHTML = `<h3>Spalte ${c + 1} <span class="hint">· ${ps.length} Platten</span></h3><label class="f">Breite der Platten (mm)<input id="cw" inputmode="decimal" value="${d.w ?? ''}" placeholder="z. B. 1250"></label>
         <div class="f" style="margin-top:10px">Bohrraster (Lage der Bohrungen in der Breite)</div>${(d.holes || []).map(holeRow).join('') || '<div class="hint">Keine Bohrungen.</div>'}
         <div class="row" style="gap:6px;margin-top:6px"><button data-act="addhole">＋ Bohrung</button>${(d.holes || []).length ? '<button class="ghost" data-act="holesall">Raster auf alle Spalten</button>' : ''}</div>
+        ${c > 0 && !D.secs.includes(c) ? `<div class="sec-box"><button data-act="addsec" data-c="${c}">↔ Neuer Abschnitt ab Spalte ${c + 1}</button><div class="hint">Zieht die Zeichnung hier auseinander. Rechts davon gelten eigene Zeilenhöhen.</div></div>` : ''}
         <div class="hint" style="margin-top:10px">Gilt für alle Platten der Spalte, solange eine Platte keine eigenen Maße hat.${D.raster.length ? '' : ' Ohne eigenes Höhenraster gilt: 80 mm von oben und unten.'}</div>`;
     } else if (S.mode === 'row') {
       if (S.row == null) { side.innerHTML = '<div class="hint">Zeile wählen: Platte oder das Feld „Z…“ links antippen.</div>'; return; }
@@ -246,14 +260,14 @@ async function measureView(el, id, app) {
       let c = a === 'addsec' ? +t.dataset.c : null;
       if (c == null) { const v = await promptBox('Abschnitt anlegen', 'Ab welcher Spalte beginnt der neue Abschnitt? (Nummer, z. B. 13)', ''); c = num(v) - 1; }
       if (!(c >= 1 && c < nCols) || D.secs.includes(c)) { app.toast('Ungültige Spalte'); return; }
-      D.secs = [...D.secs, c].sort((x, y) => x - y); setPath('secs', D.secs); redraw();
+      D.secs = [...D.secs, c].sort((x, y) => x - y); setPath('secs', D.secs); layout(); fitView(); redraw();
     } else if (a === 'delsec') {
       if (!(await confirmBox(`Abschnitt ab S${+t.dataset.c + 1} entfernen? Die Höhen dieses Abschnitts gehen verloren.`, 'Entfernen'))) return;
       const c = +t.dataset.c, i = D.secs.indexOf(c) + 1;
       Object.keys(D.rows).filter((k) => k.endsWith('_' + i)).forEach((k) => delPath('rows.' + k));
       // höhere Abschnittsnummern rücken nach
       const hi = D.secs.length; for (let j = i + 1; j <= hi; j++) Object.keys(D.rows).filter((k) => k.endsWith('_' + j)).forEach((k) => { const v = D.rows[k], nk = k.replace(/_\d+$/, '_' + (j - 1)); delPath('rows.' + k); setPath('rows.' + nk, v); });
-      D.secs = D.secs.filter((x) => x !== c); setPath('secs', D.secs); redraw();
+      D.secs = D.secs.filter((x) => x !== c); setPath('secs', D.secs); layout(); fitView(); redraw();
     }
   });
 
