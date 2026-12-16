@@ -1,8 +1,8 @@
-import { esc } from '../lib/util.js?v=mxqdvn9o';
-import { get, session } from '../lib/api.js?v=mxqdvn9o';
-import { getCfg, setCfg, isNative, checkPrinter, scanPrinters, currentSsid, printZpl } from '../lib/printer.js?v=mxqdvn9o';
-import { toZPL, SAMPLE_VARS } from '../lib/label.js?v=mxqdvn9o';
-import { modal } from '../ui.js?v=mxqdvn9o';
+import { esc } from '../lib/util.js?v=mxqeq339';
+import { get, session } from '../lib/api.js?v=mxqeq339';
+import { getCfg, setCfg, isNative, checkPrinter, scanPrinters, currentSsid, printZpl } from '../lib/printer.js?v=mxqeq339';
+import { toZPL, SAMPLE_VARS } from '../lib/label.js?v=mxqeq339';
+import { modal } from '../ui.js?v=mxqeq339';
 
 export async function mount(el, _args, app) {
   const labels = await get('/api/labels');

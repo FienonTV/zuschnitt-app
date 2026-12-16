@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxqdvn9o';
-import { get, post, put, del } from '../lib/api.js?v=mxqdvn9o';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqdvn9o';
-import { importPlan } from '../lib/planimport.js?v=mxqdvn9o';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxqdvn9o';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqdvn9o';
+import { esc, num } from '../lib/util.js?v=mxqeq339';
+import { get, post, put, del } from '../lib/api.js?v=mxqeq339';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqeq339';
+import { importPlan } from '../lib/planimport.js?v=mxqeq339';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxqeq339';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqeq339';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -41,7 +41,7 @@ async function siteView(el, id, app) {
       <div class="card"><div class="row mid"><h1 style="font-size:24px">${esc(S.name)}</h1>${S.ref ? `<span class="tag">${esc(S.ref)}</span>` : ''}<span class="sp"></span>
         <button class="ghost" data-act="rename">Umbenennen</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delsite">Löschen</button>' : ''}</div>
         <div class="hint">${S.panels} Platten, davon ${S.done} mit Maß</div>
-        <div class="toolbar"><button class="big pri" data-act="upload" ${busy ? 'disabled' : ''}>📄 Plan hochladen (PDF / Bild)</button><input type="file" id="pf" accept=".pdf,application/pdf,image/*" style="display:none" multiple></div>
+        <div class="toolbar"><button class="big pri" data-act="upload" ${busy ? 'disabled' : ''}>📄 Plan hochladen (PDF / Bild / DXF)</button><input type="file" id="pf" accept=".pdf,application/pdf,image/*,.dxf,.dwg" style="display:none" multiple></div>
         ${busy ? `<div class="info" id="busy">⏳ ${esc(busy)}</div>` : ''}</div>
       ${[...plans].map(([plan, vs]) => `<h3 style="margin:16px 0 6px">${esc(plan || 'Plan')}</h3><div class="svviews">${vs.map((v) => `<div class="card svview" data-id="${v.id}" style="cursor:pointer;margin:0">
           <b style="font-size:17px">${esc(v.name)}</b><div class="hint">${v.stats.panels} Platten · ${v.stats.dims + v.stats.indiv} mit Maß${v.stats.indiv ? ` (${v.stats.indiv} individuell)` : ''}</div>
@@ -52,7 +52,7 @@ async function siteView(el, id, app) {
     for (const file of files) {
       try {
         busy = `${file.name}: wird verarbeitet …`; draw();
-        const res = await importPlan(file, { onProgress: (t) => { busy = `${file.name}: ${t}`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; } });
+        const res = await importPlan(file, { chooseLayer: async (layers) => modal({ title: 'Welche Ebene enthält die Platten?', html: '<div class="hint">Es wird nur diese Ebene gelesen (Maßketten, Fenster usw. bleiben außen vor).</div>', buttons: [{ label: 'Abbrechen', value: null }, ...layers.slice(0, 8).map((l) => ({ label: `${l.name} (${l.closed} geschlossen, ${l.lines} Linien)`, value: l.name, cls: 'pri' }))] }), onProgress: (t) => { busy = `${file.name}: ${t}`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; } });
         if (!res.views.length) { busy = ''; draw(); await modal({ title: 'Keine Platten erkannt', html: `<p>In „${esc(file.name)}“ wurden keine Platten gefunden. Erkannt werden Rechtecke, die mit gleichmäßiger Fuge (10 mm) nebeneinanderliegen; bei Fotos oder Scans ersatzweise die häufigste Füllfarbe.</p>` }); continue; }
         let n = 0; for (const v of res.views) { n++; busy = `${file.name}: Ansicht ${n} von ${res.views.length} wird gespeichert …`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; await post(`/api/sv/sites/${id}/views`, v); }
         app.toast(`${res.views.length} Ansicht(en) angelegt`, 'ok');
@@ -136,7 +136,9 @@ async function measureView(el, id, app) {
     let s = '';
     for (const p of panels) {
       const st = plateState(D, p.c, p.r), [fill, stroke] = stateColor()[st]; const selected = (S.mode === 'col' && S.col === p.c) || (S.mode === 'row' && S.row === p.r);
-      s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${selected ? 'rgba(250,204,21,.55)' : fill}" stroke="${selected ? '#ca8a04' : stroke}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
+      const shaped = p.shape && st !== 'off', pf = selected ? 'rgba(250,204,21,.55)' : fill, ps = selected ? '#ca8a04' : stroke;
+      if (shaped) s += `<path d="${p.shape.map(([u, v], i) => `${i ? 'L' : 'M'}${p.x + u * p.w},${p.y + v * p.h}`).join('')}Z" fill="${pf}" stroke="${ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" pointer-events="none"/>`;
+      s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${shaped ? 'transparent' : pf}" stroke="${shaped ? 'none' : ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
     const botY = Math.max(...panels.map((p) => p.y + p.h));
@@ -208,7 +210,7 @@ async function measureView(el, id, app) {
     else if (S.mode === 'plate') {
       if (D.off[key(c, r)]) { app.toast('Diese Fläche ist als „keine Platte“ markiert (Modus „Fläche aus/an“)'); return; }
       const e = effectivePlate(D, c, r);
-      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h });
+      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape });
       if (!res) return;
       if (res.reset) delPath(`plates.${key(c, r)}`); else setPath(`plates.${key(c, r)}`, { poly: res.poly, holes: res.holes, cuts: res.cuts, note: res.note });
       redraw();
