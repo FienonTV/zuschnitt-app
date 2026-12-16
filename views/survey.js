@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxqdgnyb';
-import { get, post, put, del } from '../lib/api.js?v=mxqdgnyb';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqdgnyb';
-import { importPlan } from '../lib/planimport.js?v=mxqdgnyb';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxqdgnyb';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqdgnyb';
+import { esc, num } from '../lib/util.js?v=mxqdo4ig';
+import { get, post, put, del } from '../lib/api.js?v=mxqdo4ig';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqdo4ig';
+import { importPlan } from '../lib/planimport.js?v=mxqdo4ig';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxqdo4ig';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqdo4ig';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -208,9 +208,9 @@ async function measureView(el, id, app) {
     else if (S.mode === 'plate') {
       if (D.off[key(c, r)]) { app.toast('Diese Fläche ist als „keine Platte“ markiert (Modus „Fläche aus/an“)'); return; }
       const e = effectivePlate(D, c, r);
-      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, note: e.note, canReset: e.custom, aspect: p.w / p.h });
+      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h });
       if (!res) return;
-      if (res.reset) delPath(`plates.${key(c, r)}`); else setPath(`plates.${key(c, r)}`, { poly: res.poly, holes: res.holes, note: res.note });
+      if (res.reset) delPath(`plates.${key(c, r)}`); else setPath(`plates.${key(c, r)}`, { poly: res.poly, holes: res.holes, cuts: res.cuts, note: res.note });
       redraw();
     }
   }
@@ -256,7 +256,7 @@ async function measureView(el, id, app) {
   });
 
   // ---- Kopfleiste ----
-  const csv = () => { const L = plateList(D); const head = ['Spalte', 'Zeile', 'Stand', 'Breite mm', 'Höhe mm', 'Ecken', 'Bohrungen', 'Notiz']; return '﻿' + [head, ...L.map((p) => [p.c, p.r, { dims: 'Spalte/Zeile', indiv: 'individuell', open: 'offen' }[p.state], p.w, p.h, p.points, p.holes, p.note])].map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n'); };
+  const csv = () => { const L = plateList(D); const head = ['Spalte', 'Zeile', 'Stand', 'Breite mm', 'Höhe mm', 'Ecken', 'Bohrungen', 'Ausschnitte', 'Notiz']; return '﻿' + [head, ...L.map((p) => [p.c, p.r, { dims: 'Spalte/Zeile', indiv: 'individuell', open: 'offen' }[p.state], p.w, p.h, p.points, p.holes, p.cuts, p.note])].map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n'); };
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-act],[data-mode]'); if (!t) return;
     if (t.dataset.mode) { S.mode = t.dataset.mode; redraw(); return; }
