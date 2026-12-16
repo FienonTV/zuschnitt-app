@@ -4,7 +4,7 @@ import { get, post, put, del } from '../lib/api.js';
 import { modal, confirmBox, promptBox, dl } from '../ui.js';
 import { importPlan } from '../lib/planimport.js';
 import { openPlateEditor } from '../lib/plateedit.js';
-import { key, secOf, plateState, effectivePlate, defaultHoles, bbox, plateList, r1 } from '../lib/platemath.js';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -81,7 +81,7 @@ async function siteView(el, id, app) {
 async function measureView(el, id, app) {
   const V = await get('/api/sv/views/' + id); const D = V.data; D.cols ||= {}; D.rows ||= {}; D.plates ||= {}; D.off ||= {}; D.raster ||= []; D.meta ||= {}; D.secs ||= [];
   const panels = D.panels || [];
-  const S = { holes: localStorage.getItem('svholes') !== '0', bg: localStorage.getItem('svbg') === '1', mode: 'col', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
+  const S = { bg: localStorage.getItem('svbg') === '1', mode: 'col', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
   const nCols = Math.max(-1, ...panels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...panels.map((p) => p.r)) + 1;
   const colX = [...Array(nCols)].map((_, c) => { const xs = panels.filter((p) => p.c === c).map((p) => p.x + p.w / 2).sort((a, b) => a - b); return xs.length ? xs[Math.floor(xs.length / 2)] : 0; });
   const rowY = [...Array(nRows)].map((_, r) => { const ys = panels.filter((p) => p.r === r).map((p) => p.y + p.h / 2).sort((a, b) => a - b); return ys.length ? ys[Math.floor(ys.length / 2)] : 0; });
@@ -113,14 +113,13 @@ async function measureView(el, id, app) {
 
   // ---- Aufbau ----
   el.innerHTML = `<div class="svtop"><button class="ghost" data-act="back">← ${esc('Baustelle')}</button><b class="svtitle" data-act="renameview">${esc(V.name)}</b><span class="hint" id="svst"></span><span class="sp"></span>
-      <button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="holes" id="svholesb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
+      <button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
     <div class="svmodes" id="svmodes">${[['col', '▥ Spalte'], ['row', '▤ Zeile'], ['plate', '▭ Platte'], ['off', '⊘ Fläche aus/an']].map(([m, l]) => `<button data-mode="${m}">${l}</button>`).join('')}<span class="sp"></span><span class="hint" id="svsum"></span></div>
     <div class="svwrap"><div class="svstage" id="stage"><div class="svinner" id="inner"><img src="${V.image}" draggable="false" width="${V.imgW}" height="${V.imgH}"><svg id="ov" viewBox="0 0 ${V.imgW} ${V.imgH}" width="${V.imgW}" height="${V.imgH}"></svg></div>
       <div class="svzoom"><button data-act="zin">＋</button><button data-act="zout">−</button><button data-act="zfit">⤢</button></div></div>
       <div class="svside" id="side"></div></div>`;
   const stage = el.querySelector('#stage'), inner = el.querySelector('#inner'), ov = el.querySelector('#ov'), side = el.querySelector('#side');
 
-  const applyHolesBtn = () => { el.querySelector('#svholesb').textContent = S.holes ? 'Bohrungen ausblenden' : 'Bohrungen anzeigen'; };
   const applyBg = () => { inner.querySelector('img').style.display = S.bg ? 'block' : 'none'; el.querySelector('#svbgb').textContent = S.bg ? 'Plan ausblenden' : 'Plan im Hintergrund'; };
   const applyTf = () => { inner.style.transform = `translate(${S.tf.x}px,${S.tf.y}px) scale(${S.tf.s})`; };
   const fitView = () => {
@@ -138,22 +137,15 @@ async function measureView(el, id, app) {
     for (const p of panels) {
       const st = plateState(D, p.c, p.r), [fill, stroke] = stateColor()[st]; const selected = (S.mode === 'col' && S.col === p.c) || (S.mode === 'row' && S.row === p.r);
       s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${selected ? 'rgba(250,204,21,.55)' : fill}" stroke="${selected ? '#ca8a04' : stroke}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
-      if (S.holes && st !== 'off') {
-        let hs = null, bw = 0, bh = 0, approx = false;
-        const e0 = effectivePlate(D, p.c, p.r);
-        if (e0.known && e0.poly) { const bb = bbox(e0.poly); bw = bb.x1 - bb.x0; bh = bb.y1 - bb.y0; hs = e0.holes.map((q) => ({ x: q.x - bb.x0, y: q.y - bb.y0 })); }
-        else if (D.cols[p.c]?.w > 0 && (D.cols[p.c].holes || []).length) { bw = D.cols[p.c].w; bh = bw * (p.h / p.w); hs = defaultHoles(bw, bh, D.cols[p.c], D.raster); approx = true; }
-        if (hs && bw > 0 && bh > 0) { const rr = Math.max(2, Math.min(p.h * 0.16, p.w * 0.07)); for (const q of hs) s += `<circle cx="${p.x + (q.x / bw) * p.w}" cy="${p.y + (q.y / bh) * p.h}" r="${rr}" fill="${approx ? '#fff' : '#dc2626'}" stroke="#dc2626" stroke-width="${rr * 0.3}" pointer-events="none"/>`; }
-      }
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
     const botY = Math.max(...panels.map((p) => p.y + p.h));
     for (const c of D.secs) { const x = Math.min(...panels.filter((p) => p.c === c).map((p) => p.x)) - fs * 0.35; s += `<line x1="${x}" y1="${topY - fs * 0.4}" x2="${x}" y2="${botY + fs * 0.4}" stroke="#b91c1c" stroke-width="${fs * 0.16}" stroke-dasharray="${fs * 0.6} ${fs * 0.4}" pointer-events="none"/>`; }
     for (let c = 0; c < nCols; c++) { const on = S.mode === 'col' && S.col === c; const w = fs * 3.2; s += `<g data-col="${c}" style="cursor:pointer"><rect x="${colX[c] - w / 2}" y="${topY - fs * 2.6}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.cols[c]?.w > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${colX[c]}" y="${topY - fs * 1.25}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.cols[c]?.w > 0 ? '#fff' : '#1d2330'}" pointer-events="none">S${c + 1}</text></g>`; }
-    // Bohrmaße je Spalte über dem Spaltennamen: von links "150", von rechts ".150"
+    // Bohrmaße je Spalte über dem Spaltennamen: von links "150." (Punkt rechts), von rechts ".150" (Punkt links)
     for (let c = 0; c < nCols; c++) {
       const col = D.cols[c], hs = (col?.holes || []).slice().sort((a, b) => (a.from === 'R') - (b.from === 'R') || (a.from === 'R' ? b.mm - a.mm : a.mm - b.mm)); if (!hs.length) continue;
-      hs.forEach((h, i) => { s += `<text x="${colX[c]}" y="${topY - fs * 3.0 - i * fs * 0.95}" font-size="${fs * 0.8}" text-anchor="middle" font-weight="700" fill="#b91c1c" pointer-events="none">${h.from === 'R' ? '.' : ''}${r1(h.mm)}</text>`; });
+      hs.forEach((h, i) => { s += `<text x="${colX[c]}" y="${topY - fs * 3.0 - i * fs * 0.95}" font-size="${fs * 0.8}" text-anchor="middle" font-weight="700" fill="#b91c1c" pointer-events="none">${h.from === 'R' ? '.' : ''}${r1(h.mm)}${h.from === 'R' ? '' : '.'}</text>`; });
     }
     for (let r = 0; r < nRows; r++) { const on = S.mode === 'row' && S.row === r; const w = fs * 3.0; s += `<g data-row="${r}" style="cursor:pointer"><rect x="${leftX - w - fs * 0.4}" y="${rowY[r] - fs * 0.95}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : rowKnown(r) ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${leftX - w / 2 - fs * 0.4}" y="${rowY[r] + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : rowKnown(r) ? '#fff' : '#1d2330'}" pointer-events="none">Z${r + 1}</text></g>`; }
     ov.innerHTML = s;
@@ -277,7 +269,6 @@ async function measureView(el, id, app) {
         case 'renameview': { const n = await promptBox('Ansicht umbenennen', 'Name', V.name); if (n && n.trim()) { await put('/api/sv/views/' + id, { name: n.trim() }); V.name = n.trim(); el.querySelector('.svtitle').textContent = V.name; } break; }
         case 'delview': if (await confirmBox(`Ansicht „${V.name}“ mit allen Maßen löschen?`, 'Löschen', 'Abbrechen', true)) { await del('/api/sv/views/' + id); app.go('#/survey/site/' + V.siteId); } break;
         case 'bg': S.bg = !S.bg; localStorage.setItem('svbg', S.bg ? '1' : '0'); applyBg(); redraw(); break;
-        case 'holes': S.holes = !S.holes; localStorage.setItem('svholes', S.holes ? '1' : '0'); applyHolesBtn(); redraw(); break;
         case 'raster': await rasterDialog(); break;
         case 'list': {
           const L = plateList(D); const lab = { dims: 'Spalte/Zeile', indiv: 'individuell', open: 'offen' };
@@ -302,6 +293,6 @@ async function measureView(el, id, app) {
 
   const onResize = () => fitView(); window.addEventListener('resize', onResize);
   let fitted = false; const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (!fitted && stage.clientWidth > 50) { fitted = true; fitView(); } }) : null; ro?.observe(stage);
-  applyBg(); applyHolesBtn(); redraw(); setTimeout(fitView, 30);
+  applyBg(); redraw(); setTimeout(fitView, 30);
   return { destroy() { window.removeEventListener('resize', onResize); ro?.disconnect(); flush(); } };
 }
