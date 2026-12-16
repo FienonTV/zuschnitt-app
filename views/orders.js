@@ -1,5 +1,5 @@
-import { esc, fmtDate, fmtDateTime, isoDay, STATUS_DE } from '../lib/util.js?v=mxqdo4ig';
-import { get } from '../lib/api.js?v=mxqdo4ig';
+import { esc, fmtDate, fmtDateTime, isoDay, STATUS_DE } from '../lib/util.js?v=mxqdvn9o';
+import { get } from '../lib/api.js?v=mxqdvn9o';
 
 const FILTERS = [
   ['open', 'Offen', ['draft', 'submitted', 'released', 'in_production', 'coating']],

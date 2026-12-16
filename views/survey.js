@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxqdo4ig';
-import { get, post, put, del } from '../lib/api.js?v=mxqdo4ig';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqdo4ig';
-import { importPlan } from '../lib/planimport.js?v=mxqdo4ig';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxqdo4ig';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqdo4ig';
+import { esc, num } from '../lib/util.js?v=mxqdvn9o';
+import { get, post, put, del } from '../lib/api.js?v=mxqdvn9o';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqdvn9o';
+import { importPlan } from '../lib/planimport.js?v=mxqdvn9o';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxqdvn9o';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqdvn9o';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -53,7 +53,7 @@ async function siteView(el, id, app) {
       try {
         busy = `${file.name}: wird verarbeitet …`; draw();
         const res = await importPlan(file, { onProgress: (t) => { busy = `${file.name}: ${t}`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; } });
-        if (!res.views.length) { busy = ''; draw(); await modal({ title: 'Keine Platten erkannt', html: `<p>In „${esc(file.name)}“ wurden keine Plattenflächen gefunden. Erkannt wird die häufigste Füllfarbe der Platten in der Ansicht${res.color ? ` (hier: RGB ${res.color.join(', ')})` : ''}.</p>` }); continue; }
+        if (!res.views.length) { busy = ''; draw(); await modal({ title: 'Keine Platten erkannt', html: `<p>In „${esc(file.name)}“ wurden keine Platten gefunden. Erkannt werden Rechtecke, die mit gleichmäßiger Fuge (10 mm) nebeneinanderliegen; bei Fotos oder Scans ersatzweise die häufigste Füllfarbe.</p>` }); continue; }
         let n = 0; for (const v of res.views) { n++; busy = `${file.name}: Ansicht ${n} von ${res.views.length} wird gespeichert …`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; await post(`/api/sv/sites/${id}/views`, v); }
         app.toast(`${res.views.length} Ansicht(en) angelegt`, 'ok');
       } catch (e) { console.error(e); app.toast(`${file.name}: ${e.message}`, 'err'); }

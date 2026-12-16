@@ -1,8 +1,8 @@
-import { $, esc } from './lib/util.js?v=mxqdo4ig';
-import { session, get, post, onUnauth, connectEvents, closeEvents } from './lib/api.js?v=mxqdo4ig';
-import { isNative } from './lib/printer.js?v=mxqdo4ig';
-import { toast, modal, confirmBox } from './ui.js?v=mxqdo4ig';
-import { LOGO, LOGO_MINI } from './lib/assets.js?v=mxqdo4ig';
+import { $, esc } from './lib/util.js?v=mxqdvn9o';
+import { session, get, post, onUnauth, connectEvents, closeEvents } from './lib/api.js?v=mxqdvn9o';
+import { isNative } from './lib/printer.js?v=mxqdvn9o';
+import { toast, modal, confirmBox } from './ui.js?v=mxqdvn9o';
+import { LOGO, LOGO_MINI } from './lib/assets.js?v=mxqdvn9o';
 
 const content = $('#content'), nav = $('#nav');
 export const app = { user: null, config: {}, toast, modal, confirmBox, go: (h) => { location.hash = h; }, refreshNav: () => renderNav() };
@@ -10,17 +10,17 @@ export const app = { user: null, config: {}, toast, modal, confirmBox, go: (h) =
 const has = (r) => app.user && (app.user.isOffice || app.user['is' + r]);
 const home = () => (has('Capture') ? 'orders' : has('Production') ? 'prod' : 'orders');
 const LOADERS = {
-  orders: () => import('./views/orders.js?v=mxqdo4ig').then((m) => m.mount),
-  prod: () => import('./views/orders.js?v=mxqdo4ig').then((m) => m.mountProd),
-  edit: () => import('./views/orderedit.js?v=mxqdo4ig').then((m) => m.mount),
-  order: () => import('./views/orderview.js?v=mxqdo4ig').then((m) => m.mount),
-  print: () => import('./views/orderview.js?v=mxqdo4ig').then((m) => m.mountPrint),
-  report: () => import('./views/orderview.js?v=mxqdo4ig').then((m) => m.mountReport),
-  produce: () => import('./views/production.js?v=mxqdo4ig').then((m) => m.mount),
-  warehouse: () => import('./views/warehouse.js?v=mxqdo4ig').then((m) => m.mount),
-  survey: () => import('./views/survey.js?v=mxqdo4ig').then((m) => m.mount),
-  admin: () => import('./views/admin.js?v=mxqdo4ig').then((m) => m.mount),
-  settings: () => import('./views/settings.js?v=mxqdo4ig').then((m) => m.mount),
+  orders: () => import('./views/orders.js?v=mxqdvn9o').then((m) => m.mount),
+  prod: () => import('./views/orders.js?v=mxqdvn9o').then((m) => m.mountProd),
+  edit: () => import('./views/orderedit.js?v=mxqdvn9o').then((m) => m.mount),
+  order: () => import('./views/orderview.js?v=mxqdvn9o').then((m) => m.mount),
+  print: () => import('./views/orderview.js?v=mxqdvn9o').then((m) => m.mountPrint),
+  report: () => import('./views/orderview.js?v=mxqdvn9o').then((m) => m.mountReport),
+  produce: () => import('./views/production.js?v=mxqdvn9o').then((m) => m.mount),
+  warehouse: () => import('./views/warehouse.js?v=mxqdvn9o').then((m) => m.mount),
+  survey: () => import('./views/survey.js?v=mxqdvn9o').then((m) => m.mount),
+  admin: () => import('./views/admin.js?v=mxqdvn9o').then((m) => m.mount),
+  settings: () => import('./views/settings.js?v=mxqdvn9o').then((m) => m.mount),
 };
 let current = null, badge = 0;
 
