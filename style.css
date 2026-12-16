@@ -278,7 +278,7 @@ button.sm{min-height:40px;padding:4px 12px;font-size:14px}
 .svmodes button.on{background:#1d2330;color:#fff;border-color:#1d2330}
 .svwrap{display:flex;gap:12px;height:calc(100vh - 230px);min-height:420px}
 .svstage{flex:1;position:relative;overflow:hidden;background:#fff;border:1px solid #d5d9e3;border-radius:12px;touch-action:none;user-select:none;min-width:0}
-.svinner{position:absolute;left:0;top:0;transform-origin:0 0}.svinner img{display:block;max-width:none;pointer-events:none}.svinner svg{position:absolute;left:0;top:0}
+.svinner{position:absolute;left:0;top:0;transform-origin:0 0}.svinner img{display:block;max-width:none;pointer-events:none}.svinner svg{position:absolute;left:0;top:0;overflow:visible}
 .svzoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}.svzoom button{width:48px;height:48px;border-radius:12px;border:1px solid #c5cbd8;background:#fff;font-size:22px;cursor:pointer}
 .svside{width:320px;flex:none;overflow:auto;background:#fff;border:1px solid #d5d9e3;border-radius:12px;padding:14px}
 .svside .f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#556}.svside input,.svside select{font:inherit;padding:10px;border:1px solid #c5cbd8;border-radius:9px;min-height:44px;background:#fff}
