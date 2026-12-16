@@ -4,7 +4,7 @@ import { get, post, put, del } from '../lib/api.js';
 import { modal, confirmBox, promptBox, dl } from '../ui.js';
 import { importPlan } from '../lib/planimport.js';
 import { openPlateEditor } from '../lib/plateedit.js';
-import { key, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -79,7 +79,7 @@ async function siteView(el, id, app) {
 
 // ---------------- Ansicht vermessen ----------------
 async function measureView(el, id, app) {
-  const V = await get('/api/sv/views/' + id); const D = V.data; D.cols ||= {}; D.rows ||= {}; D.plates ||= {}; D.off ||= {}; D.raster ||= []; D.meta ||= {};
+  const V = await get('/api/sv/views/' + id); const D = V.data; D.cols ||= {}; D.rows ||= {}; D.plates ||= {}; D.off ||= {}; D.raster ||= []; D.meta ||= {}; D.secs ||= [];
   const panels = D.panels || [];
   const S = { bg: localStorage.getItem('svbg') === '1', mode: 'col', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
   const nCols = Math.max(-1, ...panels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...panels.map((p) => p.r)) + 1;
@@ -88,6 +88,14 @@ async function measureView(el, id, app) {
   const topY = Math.min(...panels.map((p) => p.y)), leftX = Math.min(...panels.map((p) => p.x));
   const medH = panels.map((p) => p.h).sort((a, b) => a - b)[Math.floor(panels.length / 2)] || 30;
   const fs = Math.max(8, Math.min(V.imgW / 120, medH * 0.42));
+  const secStarts = () => [0, ...D.secs]; const rk = (r, i) => (i ? `${r}_${i}` : `${r}`);
+  const rowKnown = (r) => secStarts().every((_, i) => D.rows[rk(r, i)]?.h > 0 || !panels.some((p) => p.r === r && secOf(D, p.c) === i));
+  // Versprung erkennen: ab dieser Spalte beginnt die oberste Zeile höher/tiefer als links (mind. 3 Spalten stabil)
+  const suggestSec = () => {
+    if (D.secs.length) return null; const top = []; for (let c = 0; c < nCols; c++) { const rs = panels.filter((p) => p.c === c).map((p) => p.r); top.push(rs.length ? Math.min(...rs) : null); }
+    for (let c = 3; c + 2 < nCols; c++) { const a = top.slice(c - 3, c), b = top.slice(c, c + 3); if (a.every((v) => v === a[0] && v != null) && b.every((v) => v === b[0] && v != null) && a[0] !== b[0]) return c; }
+    return null;
+  };
   const inCol = (c) => panels.filter((p) => p.c === c && !D.off[key(p.c, p.r)]);
   const inRow = (r) => panels.filter((p) => p.r === r && !D.off[key(p.c, p.r)]);
 
@@ -131,8 +139,10 @@ async function measureView(el, id, app) {
       s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${selected ? 'rgba(250,204,21,.55)' : fill}" stroke="${selected ? '#ca8a04' : stroke}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
+    const botY = Math.max(...panels.map((p) => p.y + p.h));
+    for (const c of D.secs) { const x = Math.min(...panels.filter((p) => p.c === c).map((p) => p.x)) - fs * 0.35; s += `<line x1="${x}" y1="${topY - fs * 0.4}" x2="${x}" y2="${botY + fs * 0.4}" stroke="#b91c1c" stroke-width="${fs * 0.16}" stroke-dasharray="${fs * 0.6} ${fs * 0.4}" pointer-events="none"/>`; }
     for (let c = 0; c < nCols; c++) { const on = S.mode === 'col' && S.col === c; const w = fs * 3.2; s += `<g data-col="${c}" style="cursor:pointer"><rect x="${colX[c] - w / 2}" y="${topY - fs * 2.6}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.cols[c]?.w > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${colX[c]}" y="${topY - fs * 1.25}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.cols[c]?.w > 0 ? '#fff' : '#1d2330'}" pointer-events="none">S${c + 1}</text></g>`; }
-    for (let r = 0; r < nRows; r++) { const on = S.mode === 'row' && S.row === r; const w = fs * 3.0; s += `<g data-row="${r}" style="cursor:pointer"><rect x="${leftX - w - fs * 0.4}" y="${rowY[r] - fs * 0.95}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.rows[r]?.h > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${leftX - w / 2 - fs * 0.4}" y="${rowY[r] + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.rows[r]?.h > 0 ? '#fff' : '#1d2330'}" pointer-events="none">Z${r + 1}</text></g>`; }
+    for (let r = 0; r < nRows; r++) { const on = S.mode === 'row' && S.row === r; const w = fs * 3.0; s += `<g data-row="${r}" style="cursor:pointer"><rect x="${leftX - w - fs * 0.4}" y="${rowY[r] - fs * 0.95}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : rowKnown(r) ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${leftX - w / 2 - fs * 0.4}" y="${rowY[r] + fs * 0.35}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : rowKnown(r) ? '#fff' : '#1d2330'}" pointer-events="none">Z${r + 1}</text></g>`; }
     ov.innerHTML = s;
   }
   function drawSummary() {
@@ -151,9 +161,16 @@ async function measureView(el, id, app) {
         <div class="hint" style="margin-top:10px">Gilt für alle Platten der Spalte, solange eine Platte keine eigenen Maße hat.${D.raster.length ? '' : ' Höhenraster fehlt noch: Bohrungen stehen dann auf halber Höhe.'}</div>`;
     } else if (S.mode === 'row') {
       if (S.row == null) { side.innerHTML = '<div class="hint">Zeile wählen: Platte oder das Feld „Z…“ links antippen.</div>'; return; }
-      const r = S.row, d = D.rows[r] || {}, ps = inRow(r);
-      side.innerHTML = `<h3>Zeile ${r + 1} <span class="hint">· ${ps.length} Platten</span></h3><label class="f">Höhe der Platten (mm)<input id="rh" inputmode="decimal" value="${d.h ?? ''}" placeholder="z. B. 540"></label>
-        <div class="row" style="gap:6px;margin-top:8px">${d.h > 0 ? '<button data-act="rowsall">Höhe auf alle Zeilen</button>' : ''}</div><div class="hint" style="margin-top:10px">Gilt für alle Platten der Zeile, solange eine Platte keine eigenen Maße hat.</div>`;
+      const r = S.row, ps = inRow(r), st = secStarts(), sg = suggestSec();
+      const secs = st.map((c0, i) => { const c1 = (st[i + 1] ?? nCols) - 1; if (!panels.some((p) => p.r === r && p.c >= c0 && p.c <= c1)) return ''; const d = D.rows[rk(r, i)] || {};
+        return `<label class="f">${st.length > 1 ? `Abschnitt ${i + 1} (S${c0 + 1}–S${c1 + 1}) · ` : ''}Höhe (mm)<input data-rh="${i}" inputmode="decimal" value="${d.h ?? ''}" placeholder="z. B. 540"></label>`; }).join('');
+      side.innerHTML = `<h3>Zeile ${r + 1} <span class="hint">· ${ps.length} Platten</span></h3>${secs}
+        <div class="row" style="gap:6px;margin-top:8px"><button data-act="rowsall">Höhe auf alle Zeilen</button></div>
+        <div class="hint" style="margin-top:10px">Gilt für alle Platten der Zeile (im jeweiligen Abschnitt), solange eine Platte keine eigenen Maße hat.</div>
+        <div class="sec-box"><b>Abschnitte</b><div class="hint">Springt die Fassade (z. B. höheres Flachdach), kann dieselbe Zeile links und rechts verschiedene Höhen haben.</div>
+        ${sg != null ? `<div class="sec-sug">Versprung erkannt ab Spalte S${sg + 1}.<br><button data-act="addsec" data-c="${sg}">Abschnitt ab S${sg + 1} anlegen</button></div>` : ''}
+        ${D.secs.map((c) => `<div class="row" style="gap:6px;margin-top:6px"><span>Abschnitt ab S${c + 1}</span><button class="ghost" data-act="delsec" data-c="${c}">✕ entfernen</button></div>`).join('')}
+        <div class="row" style="gap:6px;margin-top:8px"><button class="ghost" data-act="addsecat">＋ Abschnitt ab Spalte …</button></div></div>`;
     } else if (S.mode === 'plate') side.innerHTML = '<div class="hint">Platte antippen: Form, Ecken und Bohrungen dieser einen Platte bearbeiten. Platten mit eigenen Maßen sind orange (*).</div>';
     else side.innerHTML = '<div class="hint">Fläche antippen, die keine Platte ist (oder wieder eine sein soll). Ausgeblendete Flächen sind gestrichelt.</div>';
   }
@@ -197,7 +214,7 @@ async function measureView(el, id, app) {
   side.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'cw' && S.col != null) { const v = num(t.value); const d = { ...(D.cols[S.col] || {}) }; if (v > 0) d.w = v; else delete d.w; setPath(`cols.${S.col}`, d); redraw(); }
-    else if (t.id === 'rh' && S.row != null) { const v = num(t.value); const d = { ...(D.rows[S.row] || {}) }; if (v > 0) d.h = v; else delete d.h; setPath(`rows.${S.row}`, d); redraw(); }
+    else if (t.dataset.rh !== undefined && S.row != null) { const k = rk(S.row, +t.dataset.rh), v = num(t.value); const d = { ...(D.rows[k] || {}) }; if (v > 0) d.h = v; else delete d.h; setPath(`rows.${k}`, d); redraw(); }
     else if (t.dataset.holeFrom !== undefined || t.dataset.holeMm !== undefined) {
       const i = +(t.dataset.holeFrom ?? t.dataset.holeMm), d = JSON.parse(JSON.stringify(D.cols[S.col] || {})); d.holes ||= [];
       if (t.dataset.holeFrom !== undefined) d.holes[i].from = t.value; else { const v = num(t.value); if (v == null || v < 0) return; d.holes[i].mm = v; }
@@ -214,8 +231,22 @@ async function measureView(el, id, app) {
       if (!(await confirmBox(`Das Bohrraster von Spalte ${S.col + 1} auf alle anderen Spalten übertragen?\n(Spaltenbreiten bleiben unverändert.)`, 'Übertragen'))) return;
       const holes = D.cols[S.col].holes; for (let c = 0; c < nCols; c++) if (c !== S.col) setPath(`cols.${c}`, { ...(D.cols[c] || {}), holes: JSON.parse(JSON.stringify(holes)) }); redraw();
     } else if (a === 'rowsall') {
-      if (!(await confirmBox(`Höhe ${D.rows[S.row].h} mm auf alle Zeilen übertragen?`, 'Übertragen'))) return;
-      for (let r = 0; r < nRows; r++) setPath(`rows.${r}`, { ...(D.rows[r] || {}), h: D.rows[S.row].h }); redraw();
+      const st = secStarts(); const hs = st.map((_, i) => D.rows[rk(S.row, i)]?.h);
+      if (!hs.some((h) => h > 0)) { app.toast('Erst eine Höhe eingeben'); return; }
+      if (!(await confirmBox(`Die Höhe${hs.filter((h) => h > 0).length > 1 ? 'n' : ''} ${hs.filter((h) => h > 0).join(' / ')} mm auf alle Zeilen übertragen?`, 'Übertragen'))) return;
+      for (let r = 0; r < nRows; r++) hs.forEach((h, i) => { if (h > 0) setPath(`rows.${rk(r, i)}`, { ...(D.rows[rk(r, i)] || {}), h }); }); redraw();
+    } else if (a === 'addsec' || a === 'addsecat') {
+      let c = a === 'addsec' ? +t.dataset.c : null;
+      if (c == null) { const v = await promptBox('Abschnitt anlegen', 'Ab welcher Spalte beginnt der neue Abschnitt? (Nummer, z. B. 13)', ''); c = num(v) - 1; }
+      if (!(c >= 1 && c < nCols) || D.secs.includes(c)) { app.toast('Ungültige Spalte'); return; }
+      D.secs = [...D.secs, c].sort((x, y) => x - y); setPath('secs', D.secs); redraw();
+    } else if (a === 'delsec') {
+      if (!(await confirmBox(`Abschnitt ab S${+t.dataset.c + 1} entfernen? Die Höhen dieses Abschnitts gehen verloren.`, 'Entfernen'))) return;
+      const c = +t.dataset.c, i = D.secs.indexOf(c) + 1;
+      Object.keys(D.rows).filter((k) => k.endsWith('_' + i)).forEach((k) => delPath('rows.' + k));
+      // höhere Abschnittsnummern rücken nach
+      const hi = D.secs.length; for (let j = i + 1; j <= hi; j++) Object.keys(D.rows).filter((k) => k.endsWith('_' + j)).forEach((k) => { const v = D.rows[k], nk = k.replace(/_\d+$/, '_' + (j - 1)); delPath('rows.' + k); setPath('rows.' + nk, v); });
+      D.secs = D.secs.filter((x) => x !== c); setPath('secs', D.secs); redraw();
     }
   });
 

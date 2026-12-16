@@ -285,4 +285,22 @@ button.sm{min-height:40px;padding:4px 12px;font-size:14px}
 .svside button{min-height:44px}
 .plov .plpanel{width:300px;flex:none;overflow:auto;padding:12px;background:#fafbfd;border-left:1px solid #d5d9e3;display:flex;flex-direction:column;gap:10px}
 .plov .plpanel .f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#556}.plov .plpanel input,.plov .plpanel select,.plov .plpanel textarea{font:inherit;padding:10px;border:1px solid #c5cbd8;border-radius:9px;background:#fff;min-height:44px}
-@media (max-width:820px){.svwrap{flex-direction:column;height:auto}.svstage{height:56vh;flex:none}.svside{width:auto}.plov .bendbody{flex-direction:column}.plov .plpanel{width:auto;max-height:36vh;border-left:0;border-top:1px solid #d5d9e3}}
+html,body{overscroll-behavior-y:none}
+.svwrap{height:calc(100dvh - 210px)}
+.sec-box{margin-top:14px;padding-top:10px;border-top:1px solid #d5d9e3}.sec-sug{margin-top:8px;padding:8px;border-radius:9px;background:#fef3c7;border:1px solid #f59e0b;font-size:13px}.sec-sug button{margin-top:6px;width:100%}
+/* Computer: breite Ansicht, Seitenleiste rechts */
+@media (min-width:1101px){.svside{width:360px}.svwrap{height:calc(100dvh - 200px)}main:has(.svwrap){max-width:1700px}}
+/* Tablet: Seitenleiste schmaler, Plattenfläche nutzt die Höhe */
+@media (min-width:821px) and (max-width:1100px){.svside{width:280px}.svwrap{height:calc(100dvh - 190px)}.svmodes button{min-height:52px}}
+/* Handy hochkant: Plattenfläche oben, Eingaben darunter, große Tippflächen, Modusleiste und Kopfleiste scrollen seitlich */
+@media (max-width:820px){
+  main{padding:8px}.nav{flex-wrap:nowrap;overflow-x:auto;padding:6px 8px;-webkit-overflow-scrolling:touch}.nav a,.nav .brand,.nav button,.nav .who{flex:none;white-space:nowrap}
+  .svtop{flex-wrap:nowrap;overflow-x:auto;gap:6px}.svtop>*{flex:none;white-space:nowrap}.svtop .sp{display:none}.svtitle{font-size:17px}
+  .svmodes{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}.svmodes>*{flex:none}.svmodes button{min-height:46px;padding:6px 12px}.svmodes .hint{display:none}
+  .svwrap{flex-direction:column;height:auto;min-height:0}.svstage{height:50dvh;min-height:260px;flex:none}.svside{width:auto;max-height:none;padding:12px}
+  .svside input,.svside select,.plov .plpanel input,.plov .plpanel select,.plov .plpanel textarea{font-size:16px}
+  .svzoom{right:6px;bottom:6px}.svzoom button{width:44px;height:44px}
+  .plov .bendbody{flex-direction:column}.plov .plpanel{width:auto;max-height:38dvh;border-left:0;border-top:1px solid #d5d9e3}
+}
+/* Handy quer: Seitenleiste wieder daneben */
+@media (max-width:950px) and (orientation:landscape) and (max-height:520px){.svwrap{flex-direction:row;height:calc(100dvh - 120px);min-height:0}.svstage{height:auto;flex:1;min-height:0}.svside{width:250px;max-height:none}.svtop{margin-bottom:2px}}
