@@ -304,3 +304,14 @@ html,body{overscroll-behavior-y:none}
 }
 /* Handy quer: Seitenleiste wieder daneben */
 @media (max-width:950px) and (orientation:landscape) and (max-height:520px){.svwrap{flex-direction:row;height:calc(100dvh - 120px);min-height:0}.svstage{height:auto;flex:1;min-height:0}.svside{width:250px;max-height:none}.svtop{margin-bottom:2px}}
+/* Platteneditor auf dem Handy: kompakter Kopf, Werkzeugleiste in einer Zeile, Eingabe oben (Tastatur verdeckt unten), Zeichenfläche bekommt den Platz */
+.plov .bendhead,.nav{padding-top:max(8px,env(safe-area-inset-top))}
+@media (max-width:820px){
+  .plov .bendhead{flex-wrap:wrap;gap:6px;padding:max(6px,env(safe-area-inset-top)) 8px 6px}.plov .bendhead b{font-size:16px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plov .bendhead .sp{display:none}.plov .bendhead .b{min-height:40px;padding:6px 10px;font-size:14px;flex:none}
+  .plov #plsz{order:9;flex-basis:100%;font-size:12px;opacity:.75}
+  .plov .bendtools{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px}.plov .bendtools>*{flex:none}.plov .bendtools .b{min-height:42px;padding:6px 10px;font-size:14px}.plov .bendtools .sp{display:none}
+  .plov .bendcv{flex:1 1 58%}.plov .plpanel{flex:none;max-height:32dvh}
+  .plov .bendbub{bottom:auto;top:58px}
+  .plov .bendhint{font-size:11px}
+}
