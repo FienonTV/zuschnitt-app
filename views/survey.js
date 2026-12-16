@@ -143,7 +143,7 @@ async function measureView(el, id, app) {
         const e0 = effectivePlate(D, p.c, p.r);
         if (e0.known && e0.poly) { const bb = bbox(e0.poly); bw = bb.x1 - bb.x0; bh = bb.y1 - bb.y0; hs = e0.holes.map((q) => ({ x: q.x - bb.x0, y: q.y - bb.y0 })); }
         else if (D.cols[p.c]?.w > 0 && (D.cols[p.c].holes || []).length) { bw = D.cols[p.c].w; bh = bw * (p.h / p.w); hs = defaultHoles(bw, bh, D.cols[p.c], D.raster); approx = true; }
-        if (hs && bw > 0 && bh > 0) { const rr = Math.max(1.2, Math.min(fs * 0.2, p.h * 0.07, p.w * 0.04)); for (const q of hs) s += `<circle cx="${p.x + (q.x / bw) * p.w}" cy="${p.y + (q.y / bh) * p.h}" r="${rr}" fill="${approx ? 'none' : '#dc2626'}" stroke="#dc2626" stroke-width="${rr * 0.35}" pointer-events="none"/>`; }
+        if (hs && bw > 0 && bh > 0) { const rr = Math.max(2, Math.min(p.h * 0.16, p.w * 0.07)); for (const q of hs) s += `<circle cx="${p.x + (q.x / bw) * p.w}" cy="${p.y + (q.y / bh) * p.h}" r="${rr}" fill="${approx ? '#fff' : '#dc2626'}" stroke="#dc2626" stroke-width="${rr * 0.3}" pointer-events="none"/>`; }
       }
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
@@ -166,7 +166,7 @@ async function measureView(el, id, app) {
       side.innerHTML = `<h3>Spalte ${c + 1} <span class="hint">· ${ps.length} Platten</span></h3><label class="f">Breite der Platten (mm)<input id="cw" inputmode="decimal" value="${d.w ?? ''}" placeholder="z. B. 1250"></label>
         <div class="f" style="margin-top:10px">Bohrraster (Lage der Bohrungen in der Breite)</div>${(d.holes || []).map(holeRow).join('') || '<div class="hint">Keine Bohrungen.</div>'}
         <div class="row" style="gap:6px;margin-top:6px"><button data-act="addhole">＋ Bohrung</button>${(d.holes || []).length ? '<button class="ghost" data-act="holesall">Raster auf alle Spalten</button>' : ''}</div>
-        <div class="hint" style="margin-top:10px">Gilt für alle Platten der Spalte, solange eine Platte keine eigenen Maße hat.${D.raster.length ? '' : ' Höhenraster fehlt noch: Bohrungen stehen dann auf halber Höhe.'}</div>`;
+        <div class="hint" style="margin-top:10px">Gilt für alle Platten der Spalte, solange eine Platte keine eigenen Maße hat.${D.raster.length ? '' : ' Ohne eigenes Höhenraster gilt: 80 mm von oben und unten.'}</div>`;
     } else if (S.mode === 'row') {
       if (S.row == null) { side.innerHTML = '<div class="hint">Zeile wählen: Platte oder das Feld „Z…“ links antippen.</div>'; return; }
       const r = S.row, ps = inRow(r), st = secStarts(), sg = suggestSec();
@@ -285,7 +285,7 @@ async function measureView(el, id, app) {
 
   async function rasterDialog() {
     const rows = JSON.parse(JSON.stringify(D.raster));
-    const html = () => `<div class="hint" style="margin-bottom:8px">Höhenraster: senkrechte Lage der Bohrungen in der Platte (gilt für alle Platten dieser Ansicht, solange eine Platte keine eigenen Maße hat).</div>${rows.map((r, i) => `<div class="row" style="flex-wrap:nowrap;gap:6px;margin-bottom:6px"><select data-rf="${i}"><option value="T" ${r.from !== 'B' ? 'selected' : ''}>von oben</option><option value="B" ${r.from === 'B' ? 'selected' : ''}>von unten</option></select><input data-rm="${i}" inputmode="decimal" value="${r.mm}" style="width:90px"><span>mm</span><button data-rd="${i}">✕</button></div>`).join('') || '<div class="hint">Noch kein Raster (Bohrungen stehen auf halber Höhe).</div>'}<button data-radd>＋ Rasterlinie</button>`;
+    const html = () => `<div class="hint" style="margin-bottom:8px">Höhenraster: senkrechte Lage der Bohrungen in der Platte (gilt für alle Platten dieser Ansicht, solange eine Platte keine eigenen Maße hat).</div>${rows.map((r, i) => `<div class="row" style="flex-wrap:nowrap;gap:6px;margin-bottom:6px"><select data-rf="${i}"><option value="T" ${r.from !== 'B' ? 'selected' : ''}>von oben</option><option value="B" ${r.from === 'B' ? 'selected' : ''}>von unten</option></select><input data-rm="${i}" inputmode="decimal" value="${r.mm}" style="width:90px"><span>mm</span><button data-rd="${i}">✕</button></div>`).join('') || '<div class="hint">Kein eigenes Raster: Standard 80 mm von oben und 80 mm von unten.</div>'}<button data-radd>＋ Rasterlinie</button>`;
     const ok = await modal({ title: 'Höhenraster', html: `<div data-rbox>${html()}</div>`, buttons: [{ label: 'Abbrechen', value: false }, { label: 'Übernehmen', value: true, cls: 'pri' }],
       onOpen: (d) => {
         const rerender = () => { d.querySelector('[data-rbox]').innerHTML = html(); };
