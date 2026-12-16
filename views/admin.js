@@ -1,9 +1,9 @@
-import { esc, fmtDateTime, isoDay, num } from '../lib/util.js';
-import { get, post, put, del, session } from '../lib/api.js';
-import { VARIABLES, SAMPLE_VARS, previewHTML, toZPL } from '../lib/label.js';
-import { printZpl } from '../lib/printer.js';
-import { modal, confirmBox, dl } from '../ui.js';
-import { LOGO } from '../lib/assets.js';
+import { esc, fmtDateTime, isoDay, num } from '../lib/util.js?v=mxqd3p98';
+import { get, post, put, del, session } from '../lib/api.js?v=mxqd3p98';
+import { VARIABLES, SAMPLE_VARS, previewHTML, toZPL } from '../lib/label.js?v=mxqd3p98';
+import { printZpl } from '../lib/printer.js?v=mxqd3p98';
+import { modal, confirmBox, dl } from '../ui.js?v=mxqd3p98';
+import { LOGO } from '../lib/assets.js?v=mxqd3p98';
 
 const TABS = [['materials', 'Materialien'], ['remnants', 'Reste'], ['prodmode', 'Produktion'], ['blech', 'Blech'], ['users', 'Mitarbeiter'], ['labels', 'Etiketten'], ['times', 'Zeiten'], ['settings', 'Mail &amp; Firma'], ['sim', 'Drucker-Simulator']];
 
