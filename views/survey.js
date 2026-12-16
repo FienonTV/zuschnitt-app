@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxqexa6h';
-import { get, post, put, del } from '../lib/api.js?v=mxqexa6h';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqexa6h';
-import { importPlan } from '../lib/planimport.js?v=mxqexa6h';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxqexa6h';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqexa6h';
+import { esc, num } from '../lib/util.js?v=mxqf8vgn';
+import { get, post, put, del } from '../lib/api.js?v=mxqf8vgn';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqf8vgn';
+import { importPlan } from '../lib/planimport.js?v=mxqf8vgn';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxqf8vgn';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqf8vgn';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -142,10 +142,12 @@ async function measureView(el, id, app) {
     let s = '';
     for (const p of panels) {
       const st = plateState(D, p.c, p.r), [fill, stroke] = stateColor()[st]; const selected = (S.mode === 'col' && S.col === p.c) || (S.mode === 'row' && S.row === p.r);
-      const shaped = p.shape && st !== 'off', pf = selected ? 'rgba(250,204,21,.55)' : fill, ps = selected ? '#ca8a04' : stroke;
-      if (shaped) s += `<path d="${p.shape.map(([u, v], i) => `${i ? 'L' : 'M'}${p.x + u * p.w},${p.y + v * p.h}`).join('')}Z" fill="${pf}" stroke="${ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" pointer-events="none"/>`;
+      const sl = st === 'dims' ? effectivePlate(D, p.c, p.r) : null, slp = sl && sl.hl != null ? sl : null;
+      const shaped = (p.shape || slp) && st !== 'off', pf = selected ? 'rgba(250,204,21,.55)' : fill, ps = selected ? '#ca8a04' : stroke;
+      const shp = slp ? slp.poly.map((q) => [q.x / slp.w, q.y / slp.h]) : p.shape;
+      if (shaped) s += `<path d="${shp.map(([u, v], i) => `${i ? 'L' : 'M'}${p.x + u * p.w},${p.y + v * p.h}`).join('')}Z" fill="${pf}" stroke="${ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" pointer-events="none"/>`;
       s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${shaped ? 'transparent' : pf}" stroke="${shaped ? 'none' : ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
-      if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
+      if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${e.hl != null ? `${r1(e.hl)}/${r1(e.hr)}` : r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
     const botY = Math.max(...panels.map((p) => p.y + p.h));
     for (let c = 0; c < nCols; c++) { const on = S.mode === 'col' && S.col === c; const w = fs * 3.2; s += `<g data-col="${c}" style="cursor:pointer"><rect x="${colX[c] - w / 2}" y="${topY - fs * 2.6}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.cols[c]?.w > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${colX[c]}" y="${topY - fs * 1.25}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.cols[c]?.w > 0 ? '#fff' : '#1d2330'}" pointer-events="none">S${c + 1}</text></g>`; }
@@ -184,7 +186,10 @@ async function measureView(el, id, app) {
       if (S.row == null) { side.innerHTML = '<div class="hint">Zeile wählen: Platte oder das Feld „Z…“ links antippen.</div>'; return; }
       const r = S.row, ps = inRow(r), st = secStarts(), sg = suggestSec();
       const secs = st.map((c0, i) => { const c1 = (st[i + 1] ?? nCols) - 1; if (!panels.some((p) => p.r === r && p.c >= c0 && p.c <= c1)) return ''; const d = D.rows[rk(r, i)] || {};
-        return `<label class="f">${st.length > 1 ? `Abschnitt ${i + 1} (S${c0 + 1}–S${c1 + 1}) · ` : ''}Höhe (mm)<input data-rh="${i}" inputmode="decimal" value="${d.h ?? ''}" placeholder="z. B. 540"></label>`; }).join('');
+        const sv = d.slope || '', hd = st.length > 1 ? `Abschnitt ${i + 1} (S${c0 + 1}–S${c1 + 1}) · ` : '';
+        return `<div class="sec-box" style="margin-top:6px"><label class="f">${hd}Verlauf<select data-rs="${i}"><option value="">gerade</option><option value="top"${sv === 'top' ? ' selected' : ''}>schräg – Schräge oben</option><option value="bottom"${sv === 'bottom' ? ' selected' : ''}>schräg – Schräge unten</option></select></label>
+        <label class="f">Höhe${sv ? ' links' : ''} (mm)<input data-rh="${i}" inputmode="decimal" value="${d.h ?? ''}" placeholder="z. B. 540"></label>
+        ${sv ? `<label class="f">Höhe rechts (mm)<input data-rhr="${i}" inputmode="decimal" value="${d.hr ?? ''}" placeholder="z. B. 900"></label><label class="f">Fugenbreite (mm)<input data-rfug="${i}" inputmode="decimal" value="${d.fuge ?? 10}"></label><div class="hint">Jede Platte bekommt ihre eigene Höhe links/rechts; die Schräge läuft über die ganze Zeile inkl. Fugen.</div>` : ''}</div>`; }).join('');
       side.innerHTML = `<h3>Zeile ${r + 1} <span class="hint">· ${ps.length} Platten</span></h3>${secs}
         <div class="row" style="gap:6px;margin-top:8px"><button data-act="rowsall">Höhe auf alle Zeilen</button></div>
         <div class="hint" style="margin-top:10px">Gilt für alle Platten der Zeile (im jeweiligen Abschnitt), solange eine Platte keine eigenen Maße hat.</div>
@@ -235,6 +240,12 @@ async function measureView(el, id, app) {
   side.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'cw' && S.col != null) { const v = num(t.value); const d = { ...(D.cols[S.col] || {}) }; if (v > 0) d.w = v; else delete d.w; setPath(`cols.${S.col}`, d); redraw(); }
+    else if ((t.dataset.rhr !== undefined || t.dataset.rfug !== undefined || t.dataset.rs !== undefined) && S.row != null) {
+      const i = +(t.dataset.rhr ?? t.dataset.rfug ?? t.dataset.rs), k = rk(S.row, i), d = { ...(D.rows[k] || {}) }, v = num(t.value);
+      if (t.dataset.rs !== undefined) { if (t.value) d.slope = t.value; else { delete d.slope; delete d.hr; delete d.fuge; } }
+      else if (t.dataset.rhr !== undefined) { if (v > 0) d.hr = v; else delete d.hr; } else { if (v >= 0 && t.value.trim() !== '') d.fuge = v; else delete d.fuge; }
+      setPath(`rows.${k}`, d); redraw();
+    }
     else if (t.dataset.rh !== undefined && S.row != null) { const k = rk(S.row, +t.dataset.rh), v = num(t.value); const d = { ...(D.rows[k] || {}) }; if (v > 0) d.h = v; else delete d.h; setPath(`rows.${k}`, d); redraw(); }
     else if (t.dataset.holeFrom !== undefined || t.dataset.holeMm !== undefined) {
       const i = +(t.dataset.holeFrom ?? t.dataset.holeMm), d = JSON.parse(JSON.stringify(D.cols[S.col] || {})); d.holes ||= [];
