@@ -1,9 +1,9 @@
-import { esc, fmtDateTime, isoDay, num } from '../lib/util.js?v=mxrbrwte';
-import { get, post, put, del, session } from '../lib/api.js?v=mxrbrwte';
-import { VARIABLES, SAMPLE_VARS, previewHTML, toZPL } from '../lib/label.js?v=mxrbrwte';
-import { printZpl } from '../lib/printer.js?v=mxrbrwte';
-import { modal, confirmBox, dl } from '../ui.js?v=mxrbrwte';
-import { LOGO } from '../lib/assets.js?v=mxrbrwte';
+import { esc, fmtDateTime, isoDay, num } from '../lib/util.js?v=mxrbvimx';
+import { get, post, put, del, session } from '../lib/api.js?v=mxrbvimx';
+import { VARIABLES, SAMPLE_VARS, previewHTML, toZPL } from '../lib/label.js?v=mxrbvimx';
+import { printZpl } from '../lib/printer.js?v=mxrbvimx';
+import { modal, confirmBox, dl } from '../ui.js?v=mxrbvimx';
+import { LOGO } from '../lib/assets.js?v=mxrbvimx';
 
 const TABS = [['materials', 'Materialien'], ['remnants', 'Reste'], ['prodmode', 'Produktion'], ['blech', 'Blech'], ['users', 'Mitarbeiter'], ['labels', 'Etiketten'], ['times', 'Zeiten'], ['settings', 'Mail &amp; Firma'], ['sim', 'Drucker-Simulator']];
 

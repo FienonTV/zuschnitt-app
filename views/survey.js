@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrbrwte';
-import { get, post, put, del } from '../lib/api.js?v=mxrbrwte';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrbrwte';
-import { importPlan } from '../lib/planimport.js?v=mxrbrwte';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrbrwte';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrbrwte';
-import { buildDxf } from '../lib/dxfexport.js?v=mxrbrwte';
+import { esc, num } from '../lib/util.js?v=mxrbvimx';
+import { get, post, put, del } from '../lib/api.js?v=mxrbvimx';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrbvimx';
+import { importPlan } from '../lib/planimport.js?v=mxrbvimx';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrbvimx';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrbvimx';
+import { buildDxf } from '../lib/dxfexport.js?v=mxrbvimx';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
