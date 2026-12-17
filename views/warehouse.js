@@ -1,8 +1,8 @@
 // Lager: Grundriss mit Regalen, Frontansicht je Regal, Einlagern/Umlagern/Entnehmen, Suche, Bestandsliste, Material, Protokoll.
-import { esc, num, fmtDateTime } from '../lib/util.js?v=mxrdb2af';
-import { get, post, put, del } from '../lib/api.js?v=mxrdb2af';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrdb2af';
-import { colorHex } from '../lib/bendgeo.js?v=mxrdb2af';
+import { esc, num, fmtDateTime } from '../lib/util.js?v=mxrds18u';
+import { get, post, put, del } from '../lib/api.js?v=mxrds18u';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrds18u';
+import { colorHex } from '../lib/bendgeo.js?v=mxrds18u';
 
 const RAL_KNOWN = new Set(['9005', '9006', '9007', '7016', '7035', '9010', '9016', '8019', '3000', '5010', '6005']);
 const hueColor = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360} 45% 72%)`; };

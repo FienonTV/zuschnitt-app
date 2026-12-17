@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrdb2af';
-import { get, post, put, del } from '../lib/api.js?v=mxrdb2af';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrdb2af';
-import { importPlan } from '../lib/planimport.js?v=mxrdb2af';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrdb2af';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrdb2af';
-import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrdb2af';
+import { esc, num } from '../lib/util.js?v=mxrds18u';
+import { get, post, put, del } from '../lib/api.js?v=mxrds18u';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrds18u';
+import { importPlan } from '../lib/planimport.js?v=mxrds18u';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrds18u';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrds18u';
+import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrds18u';
 
 const bboxOf = (poly) => { const xs = poly.map((q) => q.x), ys = poly.map((q) => q.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
 const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.reduce((s, q, i) => { const n = poly[(i + 1) % poly.length]; return s + (q.x * n.y - n.x * q.y); }, 0) / 2); return a / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0)) > 0.995; };
@@ -163,6 +163,11 @@ async function measureView(el, id, app) {
       const bbp = slp ? bboxOf(slp.poly) : null; const shp = slp ? slp.poly.map((q) => [(q.x - bbp.x0) / (bbp.x1 - bbp.x0 || 1), (q.y - bbp.y0) / (bbp.y1 - bbp.y0 || 1)]) : p.shape;
       if (shaped) s += `<path d="${shp.map(([u, v], i) => `${i ? 'L' : 'M'}${p.x + u * p.w},${p.y + v * p.h}`).join('')}Z" fill="${pf}" stroke="${ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" pointer-events="none"/>`;
       s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${shaped ? 'transparent' : pf}" stroke="${shaped ? 'none' : ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
+      if ((st === 'dims' || st === 'indiv') && p.w > 0 && p.h > 0) { // Bohrungen und Ausschnitte maßstäblich in die Platte zeichnen
+        const e = effectivePlate(D, p.c, p.r), bb = bboxOf(e.poly), kx = p.w / ((bb.x1 - bb.x0) || 1), ky = p.h / ((bb.y1 - bb.y0) || 1), X = (x) => p.x + (x - bb.x0) * kx, Y = (y) => p.y + (y - bb.y0) * ky, sw = fs * 0.1;
+        for (const c of e.cuts || []) s += c.t === 'circle' ? `<ellipse cx="${X(c.x)}" cy="${Y(c.y)}" rx="${c.r * kx}" ry="${c.r * ky}" fill="#fff" stroke="#b91c1c" stroke-width="${sw}" pointer-events="none"/>` : `<rect x="${X(c.x - c.w / 2)}" y="${Y(c.y - c.h / 2)}" width="${c.w * kx}" height="${c.h * ky}" fill="#fff" stroke="#b91c1c" stroke-width="${sw}" pointer-events="none"/>`;
+        for (const h of e.holes || []) s += `<circle cx="${X(h.x)}" cy="${Y(h.y)}" r="${Math.max(2.5 * kx, fs * 0.28)}" fill="#fff" stroke="#1d2330" stroke-width="${sw}" pointer-events="none"/>`;
+      }
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); const nn = NUM.get(key(p.c, p.r)); if (nn && f >= 6) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 - f * 0.75}" font-size="${f * 1.1}" text-anchor="middle" fill="#b45309" pointer-events="none" font-weight="800">${esc(nn.n)}</text>`; if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${e.hl != null ? `${r1(e.hl)}/${r1(e.hr)}` : r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
     const botY = Math.max(...panels.map((p) => p.y + p.h));
