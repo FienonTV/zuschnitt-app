@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrbmw2l';
-import { get, post, put, del } from '../lib/api.js?v=mxrbmw2l';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrbmw2l';
-import { importPlan } from '../lib/planimport.js?v=mxrbmw2l';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrbmw2l';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrbmw2l';
-import { buildDxf } from '../lib/dxfexport.js?v=mxrbmw2l';
+import { esc, num } from '../lib/util.js?v=mxrbrwte';
+import { get, post, put, del } from '../lib/api.js?v=mxrbrwte';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrbrwte';
+import { importPlan } from '../lib/planimport.js?v=mxrbrwte';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrbrwte';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrbrwte';
+import { buildDxf } from '../lib/dxfexport.js?v=mxrbrwte';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -255,7 +255,7 @@ async function measureView(el, id, app) {
     else if (S.mode === 'plate') {
       if (D.off[key(c, r)]) { app.toast('Diese Fläche ist als „keine Platte“ markiert (Modus „Fläche aus/an“)'); return; }
       const e = effectivePlate(D, c, r);
-      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape, rasterHoles: (poly) => rasterHoles(poly, D.cols[c], D.raster), rasterYs: (poly, x) => rasterYsAt(poly, x, D.raster) });
+      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape, rasterYs: (poly, x) => rasterYsAt(poly, x, D.raster) });
       if (!res) return;
       if (res.reset) delPath(`plates.${key(c, r)}`); else setPath(`plates.${key(c, r)}`, { poly: res.poly, holes: res.holes, cuts: res.cuts, note: res.note });
       redraw();
