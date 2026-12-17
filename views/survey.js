@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxr7al76';
-import { get, post, put, del } from '../lib/api.js?v=mxr7al76';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr7al76';
-import { importPlan } from '../lib/planimport.js?v=mxr7al76';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxr7al76';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr7al76';
+import { esc, num } from '../lib/util.js?v=mxr7cgcp';
+import { get, post, put, del } from '../lib/api.js?v=mxr7cgcp';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr7cgcp';
+import { importPlan } from '../lib/planimport.js?v=mxr7cgcp';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxr7cgcp';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr7cgcp';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -54,7 +54,7 @@ async function siteView(el, id, app) {
       const cols = new Map(); for (const p of v.data.panels) { const o = cols.get(p.c) || { x: p.x, w: p.w, y: p.y }; o.x = Math.min(o.x, p.x); o.y = Math.min(o.y, p.y); cols.set(p.c, o); }
       const fs = Math.max(14, Math.round(v.imgW / 55));
       const lab = [...cols.entries()].map(([c, o]) => `<text x="${o.x + o.w / 2}" y="${Math.max(fs, o.y - fs * 0.4)}" font-size="${fs}" text-anchor="middle" fill="#1a73e8" font-weight="700">${c + 1}</text>`).join('');
-      const rects = v.data.panels.map((p) => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="rgba(26,115,232,.18)" stroke="#1a73e8" stroke-width="${fs * 0.08}"/>`).join('');
+      const rects = v.data.panels.map((p) => p.shape ? `<path d="${p.shape.map(([u, w], k) => `${k ? 'L' : 'M'}${p.x + u * p.w},${p.y + w * p.h}`).join('')}Z" fill="rgba(26,115,232,.18)" stroke="#1a73e8" stroke-width="${fs * 0.08}"/>` : `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="rgba(26,115,232,.18)" stroke="#1a73e8" stroke-width="${fs * 0.08}"/>`).join('');
       return `<div style="margin-bottom:12px"><b>${esc(v.name)}</b> <span class="hint">· ${cols.size} Spalten</span><svg viewBox="0 0 ${v.imgW} ${v.imgH}" style="width:100%;max-height:28vh;background:#fff;border:1px solid #dde">${rects}${lab}</svg>
         <label class="f">Neue Abschnitte ab Spalte (optional, z. B. 4, 8)<input data-secin="${i}" inputmode="numeric" placeholder="leer = ein Abschnitt"></label></div>`;
     }).join('');
