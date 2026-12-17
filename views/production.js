@@ -1,11 +1,11 @@
-import { esc, fmtClock, fmtDate, isoDay, STATUS_DE } from '../lib/util.js?v=mxrbigab';
-import { get, post } from '../lib/api.js?v=mxrbigab';
-import { colorizer, barHTML, cutSeq } from '../lib/planview.js?v=mxrbigab';
-import { labelsForTick, previewHTML, planContext, varsFor, toZPL, bendLabelFor } from '../lib/label.js?v=mxrbigab';
-import { bendSVG, colorHex, maßText, bendLens, bendLenAt, lensText, seqText } from '../lib/bend.js?v=mxrbigab';
-import { sheetHTML } from '../lib/sheetplan.js?v=mxrbigab';
-import { printZpl, checkPrinter, getCfg } from '../lib/printer.js?v=mxrbigab';
-import { modal, confirmBox, promptBox } from '../ui.js?v=mxrbigab';
+import { esc, fmtClock, fmtDate, isoDay, STATUS_DE } from '../lib/util.js?v=mxrbmw2l';
+import { get, post } from '../lib/api.js?v=mxrbmw2l';
+import { colorizer, barHTML, cutSeq } from '../lib/planview.js?v=mxrbmw2l';
+import { labelsForTick, previewHTML, planContext, varsFor, toZPL, bendLabelFor } from '../lib/label.js?v=mxrbmw2l';
+import { bendSVG, colorHex, maßText, bendLens, bendLenAt, lensText, seqText } from '../lib/bend.js?v=mxrbmw2l';
+import { sheetHTML } from '../lib/sheetplan.js?v=mxrbmw2l';
+import { printZpl, checkPrinter, getCfg } from '../lib/printer.js?v=mxrbmw2l';
+import { modal, confirmBox, promptBox } from '../ui.js?v=mxrbmw2l';
 
 export async function mount(el, args, app) {
   const id = Number(args[0]); const me = app.user;
@@ -273,7 +273,7 @@ export async function mount(el, args, app) {
     });
     draw();
   }
-  const fetchDel = (qid) => import('../lib/api.js?v=mxrbigab').then((m) => m.del('/api/print-queue/' + qid));
+  const fetchDel = (qid) => import('../lib/api.js?v=mxrbmw2l').then((m) => m.del('/api/print-queue/' + qid));
 
   async function printConfig() {
     let on = o.printLabels, sel = o.labelTemplateId || labels[0]?.id;
