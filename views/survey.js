@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxr59hod';
-import { get, post, put, del } from '../lib/api.js?v=mxr59hod';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr59hod';
-import { importPlan } from '../lib/planimport.js?v=mxr59hod';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxr59hod';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr59hod';
+import { esc, num } from '../lib/util.js?v=mxr7al76';
+import { get, post, put, del } from '../lib/api.js?v=mxr7al76';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr7al76';
+import { importPlan } from '../lib/planimport.js?v=mxr7al76';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxr7al76';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr7al76';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -41,12 +41,31 @@ async function siteView(el, id, app) {
       <div class="card"><div class="row mid"><h1 style="font-size:24px">${esc(S.name)}</h1>${S.ref ? `<span class="tag">${esc(S.ref)}</span>` : ''}<span class="sp"></span>
         <button class="ghost" data-act="rename">Umbenennen</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delsite">Löschen</button>' : ''}</div>
         <div class="hint">${S.panels} Platten, davon ${S.done} mit Maß</div>
-        <div class="toolbar"><button class="big pri" data-act="upload" ${busy ? 'disabled' : ''}>📄 Plan hochladen (PDF / Bild / DXF)</button><input type="file" id="pf" accept=".pdf,application/pdf,image/*,.dxf,.dwg" style="display:none" multiple></div>
+        <div class="toolbar"><button class="big pri" data-act="upload" ${busy ? 'disabled' : ''}>📄 Plan hochladen (PDF / DWG / DXF / Bild)</button><input type="file" id="pf" accept=".pdf,application/pdf,image/*,.dxf,.dwg" style="display:none" multiple></div>
         ${busy ? `<div class="info" id="busy">⏳ ${esc(busy)}</div>` : ''}</div>
       ${[...plans].map(([plan, vs]) => `<h3 style="margin:16px 0 6px">${esc(plan || 'Plan')}</h3><div class="svviews">${vs.map((v) => `<div class="card svview" data-id="${v.id}" style="cursor:pointer;margin:0">
           <b style="font-size:17px">${esc(v.name)}</b><div class="hint">${v.stats.panels} Platten · ${v.stats.dims + v.stats.indiv} mit Maß${v.stats.indiv ? ` (${v.stats.indiv} individuell)` : ''}</div>
           <div class="bar1" style="height:8px;margin-top:8px"><i style="width:${v.stats.panels ? Math.round((v.stats.dims + v.stats.indiv) / v.stats.panels * 100) : 0}%"></i></div></div>`).join('')}</div>`).join('')}
       ${!S.viewList.length && !busy ? '<div class="hint" style="margin:20px 0">Noch keine Ansichten. Plan hochladen – die Ansichten mit den Platten werden automatisch erzeugt.</div>' : ''}`;
+  };
+  // Abschnitte schon beim Upload festlegen: pro Ansicht Spalten, ab denen ein neuer Abschnitt beginnt
+  const askSections = async (views, fname) => {
+    const thumbs = views.map((v, i) => {
+      const cols = new Map(); for (const p of v.data.panels) { const o = cols.get(p.c) || { x: p.x, w: p.w, y: p.y }; o.x = Math.min(o.x, p.x); o.y = Math.min(o.y, p.y); cols.set(p.c, o); }
+      const fs = Math.max(14, Math.round(v.imgW / 55));
+      const lab = [...cols.entries()].map(([c, o]) => `<text x="${o.x + o.w / 2}" y="${Math.max(fs, o.y - fs * 0.4)}" font-size="${fs}" text-anchor="middle" fill="#1a73e8" font-weight="700">${c + 1}</text>`).join('');
+      const rects = v.data.panels.map((p) => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="rgba(26,115,232,.18)" stroke="#1a73e8" stroke-width="${fs * 0.08}"/>`).join('');
+      return `<div style="margin-bottom:12px"><b>${esc(v.name)}</b> <span class="hint">· ${cols.size} Spalten</span><svg viewBox="0 0 ${v.imgW} ${v.imgH}" style="width:100%;max-height:28vh;background:#fff;border:1px solid #dde">${rects}${lab}</svg>
+        <label class="f">Neue Abschnitte ab Spalte (optional, z. B. 4, 8)<input data-secin="${i}" inputmode="numeric" placeholder="leer = ein Abschnitt"></label></div>`;
+    }).join('');
+    return modal({ title: `${views.length} Ansicht(en) erkannt`, wide: true,
+      html: `<div class="hint" style="margin-bottom:8px">${esc(fname)} · Die blauen Zahlen sind die Spaltennummern. Springt die Fassade (Versprung), trage die Spalte ein, ab der ein neuer Abschnitt beginnt – rechts davon gelten eigene Zeilenhöhen. Später im Spaltenfeld änderbar.</div><div style="max-height:62vh;overflow:auto">${thumbs}</div>`,
+      buttons: [{ label: 'Abbrechen', value: false }, { label: 'Anlegen', value: true, cls: 'pri' }],
+      onClose: (d) => d.querySelectorAll('[data-secin]').forEach((inp) => {
+        const v = views[+inp.dataset.secin], max = Math.max(...v.data.panels.map((p) => p.c));
+        const list = [...new Set(String(inp.value).split(/[^\d]+/).filter(Boolean).map((x) => +x - 1))].filter((c) => c > 0 && c <= max).sort((a, b) => a - b);
+        if (list.length) v.data.secs = list;
+      }) });
   };
   const upload = async (files) => {
     for (const file of files) {
@@ -54,6 +73,7 @@ async function siteView(el, id, app) {
         busy = `${file.name}: wird verarbeitet …`; draw();
         const res = await importPlan(file, { chooseLayer: async (layers) => modal({ title: 'Welche Ebene enthält die Platten?', html: '<div class="hint">Es wird nur diese Ebene gelesen (Maßketten, Fenster usw. bleiben außen vor).</div>', buttons: [{ label: 'Abbrechen', value: null }, ...layers.slice(0, 8).map((l) => ({ label: `${l.name} (${l.closed} geschlossen, ${l.lines} Linien)`, value: l.name, cls: 'pri' }))] }), onProgress: (t) => { busy = `${file.name}: ${t}`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; } });
         if (!res.views.length) { busy = ''; draw(); await modal({ title: 'Keine Platten erkannt', html: `<p>In „${esc(file.name)}“ wurden keine Platten gefunden. Erkannt werden Rechtecke, die mit gleichmäßiger Fuge (10 mm) nebeneinanderliegen; bei Fotos oder Scans ersatzweise die häufigste Füllfarbe.</p>` }); continue; }
+        if (!(await askSections(res.views, file.name))) { busy = ''; draw(); continue; }
         let n = 0; for (const v of res.views) { n++; busy = `${file.name}: Ansicht ${n} von ${res.views.length} wird gespeichert …`; const b = el.querySelector('#busy'); if (b) b.textContent = '⏳ ' + busy; await post(`/api/sv/sites/${id}/views`, v); }
         app.toast(`${res.views.length} Ansicht(en) angelegt`, 'ok');
       } catch (e) { console.error(e); app.toast(`${file.name}: ${e.message}`, 'err'); }
