@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrap0va';
-import { get, post, put, del } from '../lib/api.js?v=mxrap0va';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrap0va';
-import { importPlan } from '../lib/planimport.js?v=mxrap0va';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrap0va';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering } from '../lib/platemath.js?v=mxrap0va';
-import { buildDxf } from '../lib/dxfexport.js?v=mxrap0va';
+import { esc, num } from '../lib/util.js?v=mxraqvqz';
+import { get, post, put, del } from '../lib/api.js?v=mxraqvqz';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxraqvqz';
+import { importPlan } from '../lib/planimport.js?v=mxraqvqz';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxraqvqz';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering } from '../lib/platemath.js?v=mxraqvqz';
+import { buildDxf } from '../lib/dxfexport.js?v=mxraqvqz';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -334,12 +334,12 @@ async function measureView(el, id, app) {
         }
         case 'dxf': {
           await loadNumBase(); const probe = buildDxf(D, { gap: 100, numbering: cloneNumbering(numBase) });
-          const ok = await modal({ title: `DXF-Export · ${V.name}`, html: `<div class="hint" style="margin-bottom:8px">Neue Zeichnung mit den eingegebenen Maßen (mm). Das Raster der Ansicht bleibt erkennbar; die Platten können auseinandergezogen werden. ${probe.count} Platten${probe.skipped ? `, <b>${probe.skipped} ohne Maße werden ausgelassen</b>` : ''}.</div>
+          const ok = await modal({ title: `DXF-Export · ${V.name}`, html: `<div class="hint" style="margin-bottom:8px">Neue Zeichnung mit den eingegebenen Maßen (mm), Format DXF R12 (öffnet in jedem CAD; ggf. „Zoom Grenzen“). Das Raster der Ansicht bleibt erkennbar; die Platten können auseinandergezogen werden. ${probe.count} Platten${probe.skipped ? `, <b>${probe.skipped} ohne Maße werden ausgelassen</b>` : ''}.</div>
             <label class="f">Abstand zwischen den Platten (mm)<input id="dxgap" inputmode="decimal" value="100"></label><label class="f">Zusätzlicher Abstand zwischen Abschnitten (mm)<input id="dxsec" inputmode="decimal" value="600"></label>
             <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="dxh" checked> Bohrungen (Kreis ⌀5)</label><label class="row" style="gap:8px"><input type="checkbox" id="dxc" checked> Ausschnitte</label><label class="row" style="gap:8px"><input type="checkbox" id="dxl" checked> Beschriftung (Nummer, S/Z, Maße)</label>
             <div class="hint" style="margin-top:8px">Ebenen: PLATTEN, BOHRUNG, AUSSCHNITT, TEXT. Als DWG: in CAD „Speichern unter“.</div>`,
             buttons: [{ label: 'Abbrechen', value: false }, { label: 'DXF laden', value: true, cls: 'pri' }], onClose: (d) => { S._dx = { gap: num(d.querySelector('#dxgap').value) ?? 100, secGap: (num(d.querySelector('#dxsec').value) ?? 600) + (num(d.querySelector('#dxgap').value) ?? 100), holes: d.querySelector('#dxh').checked, cuts: d.querySelector('#dxc').checked, labels: d.querySelector('#dxl').checked }; } });
-          if (ok) { const r = buildDxf(D, { ...S._dx, numbering: cloneNumbering(numBase) }); dl(`${V.name.replace(/[^\w\-äöüÄÖÜß]+/g, '_')}.dxf`, new Blob([r.dxf], { type: 'application/dxf' })); app.toast(`${r.count} Platten exportiert`, 'ok'); }
+          if (ok) { const r = buildDxf(D, { ...S._dx, numbering: cloneNumbering(numBase) }); if (!r.count) { app.toast('Keine Platte mit Maßen – zuerst Spalten und Zeilen vermessen', 'err'); break; } dl(`${V.name.replace(/[^\w\-äöüÄÖÜß]+/g, '_')}.dxf`, new Blob([r.dxf], { type: 'application/dxf' })); app.toast(`${r.count} Platten exportiert`, 'ok'); }
           break;
         }
         case 'list': {
