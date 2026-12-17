@@ -1,5 +1,5 @@
-import { esc, fmtDate, fmtDateTime, isoDay, STATUS_DE } from '../lib/util.js?v=mxrcu154';
-import { get } from '../lib/api.js?v=mxrcu154';
+import { esc, fmtDate, fmtDateTime, isoDay, STATUS_DE } from '../lib/util.js?v=mxrd7d9g';
+import { get } from '../lib/api.js?v=mxrd7d9g';
 
 const FILTERS = [
   ['open', 'Offen', ['draft', 'submitted', 'released', 'in_production', 'coating']],
@@ -23,10 +23,10 @@ export async function mount(el, _args, app) {
       <input id="q" placeholder="Suchen (Vorgang, Besteller …)" value="${esc(q)}" style="max-width:300px">
       ${app.user.isOffice || app.user.isCapture ? '<button class="pri" id="new">＋ Neuer Auftrag</button>' : ''}</div>
       <div class="chips">${FILTERS.map(([id, label, ids]) => `<span class="fchip ${id === filter ? 'on' : ''}" data-f="${id}">${label} (${cnt(ids)})</span>`).join('')}</div>
-      <div class="card" style="padding:6px 10px">${rows.length ? `<table class="t"><tr><th>Vorgang</th><th>Besteller</th><th>Wunschtermin</th><th>Status</th><th>Fortschritt</th><th>Erstellt von</th><th>Geändert</th></tr>
-      ${rows.map((o) => `<tr class="click" data-id="${o.id}"><td><b>${esc(o.number) || '(ohne Nr.)'}</b></td><td>${esc(o.orderer)}</td>
-        <td class="${late(o) ? 'late' : ''}">${fmtDate(o.dueDate ? Date.parse(o.dueDate) : 0)}${late(o) ? ' ⚠' : ''}</td><td>${tag(o)}</td><td>${prog(o)}</td>
-        <td>${esc(o.createdByName)}</td><td>${fmtDateTime(o.updatedAt)}</td></tr>`).join('')}</table>` : '<p class="hint" style="padding:12px">Keine Aufträge in dieser Ansicht.</p>'}</div>`;
+      <div class="card" style="padding:6px 10px">${rows.length ? `<table class="t ord"><tr><th>Vorgang</th><th>Besteller</th><th>Wunschtermin</th><th>Status</th><th>Fortschritt</th><th>Erstellt von</th><th>Geändert</th></tr>
+      ${rows.map((o) => `<tr class="click" data-id="${o.id}"><td class="c-nr"><b>${esc(o.number) || '(ohne Nr.)'}</b></td><td class="c-by">${esc(o.orderer)}</td>
+        <td class="c-due ${late(o) ? 'late' : ''}" data-l="Termin">${fmtDate(o.dueDate ? Date.parse(o.dueDate) : 0)}${late(o) ? ' ⚠' : ''}</td><td class="c-st">${tag(o)}</td><td class="c-pr">${prog(o)}</td>
+        <td class="c-cr" data-l="von">${esc(o.createdByName)}</td><td class="c-up" data-l="geändert">${fmtDateTime(o.updatedAt)}</td></tr>`).join('')}</table>` : '<p class="hint" style="padding:12px">Keine Aufträge in dieser Ansicht.</p>'}</div>`;
     el.querySelector('#q').oninput = (e) => { q = e.target.value; const pos = e.target.selectionStart; draw(); const n = el.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
     el.querySelector('#new')?.addEventListener('click', () => app.go('#/edit'));
   };
