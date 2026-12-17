@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrd7d9g';
-import { get, post, put, del } from '../lib/api.js?v=mxrd7d9g';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrd7d9g';
-import { importPlan } from '../lib/planimport.js?v=mxrd7d9g';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrd7d9g';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrd7d9g';
-import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrd7d9g';
+import { esc, num } from '../lib/util.js?v=mxrda7ux';
+import { get, post, put, del } from '../lib/api.js?v=mxrda7ux';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrda7ux';
+import { importPlan } from '../lib/planimport.js?v=mxrda7ux';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrda7ux';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrda7ux';
+import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrda7ux';
 
 const bboxOf = (poly) => { const xs = poly.map((q) => q.x), ys = poly.map((q) => q.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
 const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.reduce((s, q, i) => { const n = poly[(i + 1) % poly.length]; return s + (q.x * n.y - n.x * q.y); }, 0) / 2); return a / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0)) > 0.995; };
@@ -246,6 +246,7 @@ async function measureView(el, id, app) {
       const e = effectivePlate(D, c, r);
       const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape, rasterYs: (poly, x) => rasterYsAt(poly, x, D.raster) });
       if (!res) return;
+      if (res.omit) { setPath(`off.${key(c, r)}`, true); app.toast('Platte weggelassen – Tippen auf die Fläche holt sie zurück', 'ok'); redraw(); return; }
       if (res.reset) delPath(`plates.${key(c, r)}`); else setPath(`plates.${key(c, r)}`, { poly: res.poly, holes: res.holes, cuts: res.cuts, note: res.note });
       redraw();
     }
