@@ -1,15 +1,19 @@
-import { esc, num, isoDay } from '../lib/util.js?v=mxrcigd1';
-import { get, post, put } from '../lib/api.js?v=mxrcigd1';
-import { optimizeMaterial } from '../lib/optimizer.js?v=mxrcigd1';
-import { planHTML } from '../lib/planview.js?v=mxrcigd1';
-import { modal, confirmBox } from '../ui.js?v=mxrcigd1';
-import { bendSVG, openBendEditor, abwicklung, maßText, colorHex, lensText, seqText } from '../lib/bend.js?v=mxrcigd1';
-import { planSheets, sheetHTML } from '../lib/sheetplan.js?v=mxrcigd1';
+import { esc, num, isoDay } from '../lib/util.js?v=mxrcu154';
+import { get, post, put } from '../lib/api.js?v=mxrcu154';
+import { optimizeMaterial } from '../lib/optimizer.js?v=mxrcu154';
+import { planHTML } from '../lib/planview.js?v=mxrcu154';
+import { modal, confirmBox } from '../ui.js?v=mxrcu154';
+import { bendSVG, openBendEditor, abwicklung, maßText, colorHex, lensText, seqText } from '../lib/bend.js?v=mxrcu154';
+import { planSheets, sheetHTML } from '../lib/sheetplan.js?v=mxrcu154';
 
 const blankMat = () => ({ materialId: null, name: '', kerf: 3, stocks: [{ len: '', qty: '', price: '' }], parts: [{ label: '', len: '', qty: '' }] });
 
 export async function mount(el, args, app) {
-  const id = args[0] ? Number(args[0]) : null;
+  const isNew = !args[0] || args[0] === 'new';
+  const id = isNew ? null : Number(args[0]);
+  const preSite = isNew && args[1] && args[1] !== '0' ? Number(args[1]) : null; // #/edit/new/<Baustelle>/<Art>
+  const preKind = isNew && ['profile', 'bend'].includes(args[2]) ? args[2] : null;
+  const sitesList = (await get('/api/sites').catch(() => [])).filter((x) => x.id && (!x.closed || x.id === preSite));
   const office = !!app.user.isOffice; // Büro: Optimieren mit Resten; Tablet: nur Aufträge erfassen
   let masters = (await get('/api/materials')).filter((m) => m.active);
   let o = { number: '', orderer: '', note: '', dueDate: '', coating: false, status: 'draft', data: { materials: [blankMat()] }, plan: null };
@@ -22,9 +26,10 @@ export async function mount(el, args, app) {
     o.dueDate ||= '';
   }
   o.data.bends ||= [];
+  if (preSite) { o.siteId = preSite; const st = sitesList.find((x) => x.id === preSite); if (st && !o.number) o.number = st.ref || ''; }
   const hasPrioParts = () => o.data.materials.some((m) => m.parts.some((p) => num(p.prio) > 0 && p.len !== '' && p.qty !== ''));
   const hasProf = () => o.data.materials.some((m) => m.parts.some((p) => p.len !== '' || p.qty !== '' || p.label !== ''));
-  let kind = o.data.kind || (id ? (o.data.bends.length && hasProf() ? 'both' : o.data.bends.length ? 'bend' : 'profile') : null); // null = noch nicht gewählt
+  let kind = preKind || o.data.kind || (id ? (o.data.bends.length && hasProf() ? 'both' : o.data.bends.length ? 'bend' : 'profile') : null); // null = noch nicht gewählt
   let stale = !o.plan, busy = false, budget = 1500, prioTol = Number(localStorage.getItem('prioTol') ?? 3);
   const bendOpt = () => app.config.bend || { materials: [] };
   const bendCards = () => o.data.bends.map((b, i) => { const mt = bendOpt().materials.find((x) => x.name === b.material); const ab = abwicklung(b.pts, mt?.deduct90 || 0);
@@ -61,6 +66,7 @@ export async function mount(el, args, app) {
       <div class="card"><div class="row">
         <label class="f" style="flex:1;min-width:180px">Vorgangsnummer *<input id="number" value="${esc(o.number)}"></label>
         <label class="f" style="flex:1;min-width:180px">Besteller *<input id="orderer" value="${esc(o.orderer)}"></label>
+        <label class="f" style="flex:1;min-width:180px">Baustelle<select id="siteId"><option value="">– ohne Baustelle –</option>${sitesList.map((x) => `<option value="${x.id}" ${o.siteId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <label class="f" style="width:180px">Wunschtermin<input id="dueDate" type="date" value="${esc(o.dueDate)}" min="${isoDay()}"></label></div>
         <div class="row" style="margin-top:10px"><label class="f" style="flex:1;min-width:260px">Bemerkung<textarea id="note" rows="2">${esc(o.note)}</textarea></label>
         <label class="chk" style="padding-bottom:6px"><input type="checkbox" id="coating" ${o.coating ? 'checked' : ''}>🎨 Beschichtung in Farbe<span class="hint" style="margin-left:6px">(zusätzlicher Schritt vor „Abgeschlossen“)</span></label></div></div>
@@ -87,7 +93,7 @@ export async function mount(el, args, app) {
     : '<div class="info">Noch kein Zuschnitt berechnet. „Optimieren“ drücken – oder beim Speichern wird automatisch gerechnet.</div>');
   const redrawPlan = () => { const pl = el.querySelector('#plan'); if (pl) pl.innerHTML = planBlock(); };
 
-  const readTop = () => { for (const k of ['number', 'orderer', 'note', 'dueDate']) o[k] = el.querySelector('#' + k).value; o.coating = el.querySelector('#coating').checked; };
+  const readTop = () => { for (const k of ['number', 'orderer', 'note', 'dueDate']) o[k] = el.querySelector('#' + k).value; o.coating = el.querySelector('#coating').checked; const sv = el.querySelector('#siteId'); if (sv) o.siteId = sv.value ? Number(sv.value) : null; };
 
   function toInput() {
     // Rohlängen aus den aktuellen Stammdaten übernehmen (Büro pflegt sie)
@@ -130,14 +136,14 @@ export async function mount(el, args, app) {
     }
     if (office) calcSheets(300);
     if (kind && kind !== 'both') o.data.kind = kind;
-    const body = { number: o.number, orderer: o.orderer, note: o.note, dueDate: o.dueDate || null, coating: o.coating, data: o.data, plan: o.plan };
+    const body = { number: o.number, orderer: o.orderer, note: o.note, dueDate: o.dueDate || null, coating: o.coating, siteId: o.siteId || null, data: o.data, plan: o.plan };
     const r = id || o.id ? await put('/api/orders/' + (id || o.id), body) : await post('/api/orders', body);
     o.id = r.id; return r;
   }
 
   el.addEventListener('input', (e) => {
     const t = e.target;
-    if (['number', 'orderer', 'note', 'dueDate', 'userem'].includes(t.id)) return;
+    if (['number', 'orderer', 'note', 'dueDate', 'userem', 'siteId'].includes(t.id)) return;
     const card = t.closest('[data-m]'); if (!card) return;
     const m = o.data.materials[+card.dataset.m];
     if (t.dataset.k) m[t.dataset.k] = t.value;
@@ -164,7 +170,7 @@ export async function mount(el, args, app) {
     try {
       switch (act) {
         case 'kind': kind = b.dataset.kind; o.data.kind = kind; draw(); return;
-        case 'back': app.go(id ? '#/order/' + id : '#/orders'); return;
+        case 'back': app.go(id ? '#/order/' + id : o.siteId ? '#/sites/' + o.siteId : '#/orders'); return;
         case 'newmat': {
           readTop(); let v = {};
           const r = await modal({ title: 'Neues Material anlegen', html: `<label class="f">Bezeichnung<input id="nm" placeholder="z. B. Alu 20×20"></label>

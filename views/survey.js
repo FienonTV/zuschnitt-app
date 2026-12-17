@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrcigd1';
-import { get, post, put, del } from '../lib/api.js?v=mxrcigd1';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrcigd1';
-import { importPlan } from '../lib/planimport.js?v=mxrcigd1';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrcigd1';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrcigd1';
-import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrcigd1';
+import { esc, num } from '../lib/util.js?v=mxrcu154';
+import { get, post, put, del } from '../lib/api.js?v=mxrcu154';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrcu154';
+import { importPlan } from '../lib/planimport.js?v=mxrcu154';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrcu154';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrcu154';
+import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrcu154';
 
 const bboxOf = (poly) => { const xs = poly.map((q) => q.x), ys = poly.map((q) => q.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
 const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.reduce((s, q, i) => { const n = poly[(i + 1) % poly.length]; return s + (q.x * n.y - n.x * q.y); }, 0) / 2); return a / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0)) > 0.995; };
@@ -13,26 +13,7 @@ const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.r
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
   if (args[0] === 'view') return measureView(el, args[1], app);
-  return listView(el, app);
-}
-
-// ---------------- Baustellen ----------------
-async function listView(el, app) {
-  const draw = async () => {
-    const sites = await get('/api/sv/sites');
-    el.innerHTML = `<div class="row mid" style="margin-bottom:10px"><h1 style="font-size:24px">Aufmaß</h1><span class="sp"></span><button class="big pri" data-act="new">＋ Neue Baustelle</button></div>
-      <div class="info">Pläne als PDF oder Bild hochladen – die Platten werden automatisch erkannt. Danach je Ansicht Spalten, Zeilen und einzelne Platten vermessen.</div>
-      ${sites.length ? sites.map((s) => `<div class="card svsite" data-id="${s.id}" style="cursor:pointer"><div class="row mid"><b style="font-size:19px">${esc(s.name)}</b>${s.ref ? `<span class="tag">${esc(s.ref)}</span>` : ''}<span class="sp"></span>
-          <span class="hint">${s.views} Ansicht(en) · ${s.done}/${s.panels} Platten mit Maß</span></div><div class="bar1" style="height:8px;margin-top:8px"><i style="width:${s.panels ? Math.round(s.done / s.panels * 100) : 0}%"></i></div></div>`).join('') : '<div class="hint" style="margin:20px 0">Noch keine Baustelle angelegt.</div>'}`;
-  };
-  el.addEventListener('click', async (e) => {
-    const c = e.target.closest('.svsite'); if (c) { app.go('#/survey/site/' + c.dataset.id); return; }
-    if (e.target.closest('[data-act=new]')) {
-      let v = {}; const ok = await modal({ title: 'Neue Baustelle', html: '<label class="f">Name der Baustelle<input id="sn" placeholder="z. B. Kita Moers"></label><label class="f" style="margin-top:8px">Vorgangsnummer (optional)<input id="sr"></label>', buttons: [{ label: 'Abbrechen', value: false }, { label: 'Anlegen', value: true, cls: 'pri' }], onClose: (d) => { v = { name: d.querySelector('#sn').value, ref: d.querySelector('#sr').value }; } });
-      if (!ok) return; try { const s = await post('/api/sv/sites', v); app.go('#/survey/site/' + s.id); } catch (err) { app.toast(err.message, 'err'); }
-    }
-  });
-  await draw();
+  app.go('#/sites'); return null;
 }
 
 // ---------------- Baustelle: Pläne hochladen, Ansichten ----------------
@@ -41,7 +22,7 @@ async function siteView(el, id, app) {
   const load = async () => { S = await get('/api/sv/sites/' + id); draw(); };
   const draw = () => {
     const plans = new Map(); S.viewList.forEach((v) => (plans.get(v.plan) || plans.set(v.plan, []).get(v.plan)).push(v));
-    el.innerHTML = `<div class="row mid" style="margin-bottom:6px"><button class="ghost" data-act="back">← Baustellen</button></div>
+    el.innerHTML = `<div class="row mid" style="margin-bottom:6px"><button class="ghost" data-act="back">← Baustelle</button></div>
       <div class="card"><div class="row mid"><h1 style="font-size:24px">${esc(S.name)}</h1>${S.ref ? `<span class="tag">${esc(S.ref)}</span>` : ''}<span class="sp"></span>
         <button class="ghost" data-act="rename">Umbenennen</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delsite">Löschen</button>' : ''}</div>
         <div class="hint">${S.panels} Platten, davon ${S.done} mit Maß</div>
@@ -90,10 +71,10 @@ async function siteView(el, id, app) {
     if (!t) return;
     try {
       switch (t.dataset.act) {
-        case 'back': app.go('#/survey'); break;
+        case 'back': app.go('#/sites/' + id); break;
         case 'upload': el.querySelector('#pf').click(); break;
         case 'rename': { const n = await promptBox('Baustelle umbenennen', 'Name', S.name); if (n && n.trim()) { await put('/api/sv/sites/' + id, { name: n.trim() }); await load(); } break; }
-        case 'delsite': if (await confirmBox(`Baustelle „${S.name}“ mit allen Ansichten und Maßen löschen?`, 'Löschen', 'Abbrechen', true)) { await del('/api/sv/sites/' + id); app.go('#/survey'); } break;
+        case 'delsite': if (await confirmBox(`Baustelle „${S.name}“ mit allen Ansichten und Maßen löschen?`, 'Löschen', 'Abbrechen', true)) { await del('/api/sv/sites/' + id); app.go('#/sites'); } break;
       }
     } catch (err) { app.toast(err.message, 'err'); }
   });

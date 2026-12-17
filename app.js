@@ -1,26 +1,27 @@
-import { $, esc } from './lib/util.js?v=mxrcigd1';
-import { session, get, post, onUnauth, connectEvents, closeEvents } from './lib/api.js?v=mxrcigd1';
-import { isNative } from './lib/printer.js?v=mxrcigd1';
-import { toast, modal, confirmBox } from './ui.js?v=mxrcigd1';
-import { LOGO, LOGO_MINI } from './lib/assets.js?v=mxrcigd1';
+import { $, esc } from './lib/util.js?v=mxrcu154';
+import { session, isTablet, get, post, onUnauth, connectEvents, closeEvents } from './lib/api.js?v=mxrcu154';
+import { isNative } from './lib/printer.js?v=mxrcu154';
+import { toast, modal, confirmBox } from './ui.js?v=mxrcu154';
+import { LOGO, LOGO_MINI } from './lib/assets.js?v=mxrcu154';
 
 const content = $('#content'), nav = $('#nav');
 export const app = { user: null, config: {}, toast, modal, confirmBox, go: (h) => { location.hash = h; }, refreshNav: () => renderNav() };
 
 const has = (r) => app.user && (app.user.isOffice || app.user['is' + r]);
-const home = () => (has('Capture') ? 'orders' : has('Production') ? 'prod' : 'orders');
+const home = () => (isTablet() && has('Capture') ? 'sites' : has('Capture') ? 'orders' : has('Production') ? 'prod' : 'orders');
 const LOADERS = {
-  orders: () => import('./views/orders.js?v=mxrcigd1').then((m) => m.mount),
-  prod: () => import('./views/orders.js?v=mxrcigd1').then((m) => m.mountProd),
-  edit: () => import('./views/orderedit.js?v=mxrcigd1').then((m) => m.mount),
-  order: () => import('./views/orderview.js?v=mxrcigd1').then((m) => m.mount),
-  print: () => import('./views/orderview.js?v=mxrcigd1').then((m) => m.mountPrint),
-  report: () => import('./views/orderview.js?v=mxrcigd1').then((m) => m.mountReport),
-  produce: () => import('./views/production.js?v=mxrcigd1').then((m) => m.mount),
-  warehouse: () => import('./views/warehouse.js?v=mxrcigd1').then((m) => m.mount),
-  survey: () => import('./views/survey.js?v=mxrcigd1').then((m) => m.mount),
-  admin: () => import('./views/admin.js?v=mxrcigd1').then((m) => m.mount),
-  settings: () => import('./views/settings.js?v=mxrcigd1').then((m) => m.mount),
+  orders: () => import('./views/orders.js?v=mxrcu154').then((m) => m.mount),
+  prod: () => import('./views/orders.js?v=mxrcu154').then((m) => m.mountProd),
+  edit: () => import('./views/orderedit.js?v=mxrcu154').then((m) => m.mount),
+  order: () => import('./views/orderview.js?v=mxrcu154').then((m) => m.mount),
+  print: () => import('./views/orderview.js?v=mxrcu154').then((m) => m.mountPrint),
+  report: () => import('./views/orderview.js?v=mxrcu154').then((m) => m.mountReport),
+  produce: () => import('./views/production.js?v=mxrcu154').then((m) => m.mount),
+  warehouse: () => import('./views/warehouse.js?v=mxrcu154').then((m) => m.mount),
+  sites: () => import('./views/sites.js?v=mxrcu154').then((m) => m.mount),
+  survey: () => import('./views/survey.js?v=mxrcu154').then((m) => m.mount),
+  admin: () => import('./views/admin.js?v=mxrcu154').then((m) => m.mount),
+  settings: () => import('./views/settings.js?v=mxrcu154').then((m) => m.mount),
 };
 let current = null, badge = 0;
 
@@ -28,11 +29,11 @@ function renderNav(active = location.hash.replace(/^#\/?/, '').split('/')[0] || 
   if (!app.user) { nav.innerHTML = ''; return; }
   const tab = (id, label, show = true, extra = '') => (show ? `<a href="#/${id}" class="${active === id || (id === 'edit' && active === 'edit') ? 'on' : ''}">${label}${extra}</a>` : '');
   nav.innerHTML = `<span class="brand">✂ ${esc(app.config.appName || 'Zuschnitt')}</span>
+    ${tab('sites', 'Baustellen', has('Capture') || has('Production'))}
     ${tab('orders', 'Aufträge', true, app.user.isOffice && badge ? `<span class="badge">${badge}</span>` : '')}
     ${tab('edit', '＋ Neuer Auftrag', has('Capture'))}
     ${tab('prod', 'Produktion', has('Production'))}
     ${tab('warehouse', 'Lager')}
-    ${tab('survey', 'Aufmaß')}
     ${tab('admin', 'Büro', app.user.isOffice)}
     <span class="sp"></span>${tab('settings', '⚙ Drucker &amp; Gerät')}
     <span class="who">${esc(app.user.name)}</span><button id="logout">Wechseln</button>
