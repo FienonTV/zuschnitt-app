@@ -1,4 +1,4 @@
-import { esc } from './lib/util.js?v=mxqf8vgn';
+import { esc } from './lib/util.js?v=mxr532z4';
 
 export function toast(msg, kind = '') {
   const el = document.createElement('div');

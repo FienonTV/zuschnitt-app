@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxqf8vgn';
-import { get, post, put, del } from '../lib/api.js?v=mxqf8vgn';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxqf8vgn';
-import { importPlan } from '../lib/planimport.js?v=mxqf8vgn';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxqf8vgn';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxqf8vgn';
+import { esc, num } from '../lib/util.js?v=mxr532z4';
+import { get, post, put, del } from '../lib/api.js?v=mxr532z4';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr532z4';
+import { importPlan } from '../lib/planimport.js?v=mxr532z4';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxr532z4';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr532z4';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
