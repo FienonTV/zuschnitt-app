@@ -328,3 +328,6 @@ html,body{overscroll-behavior-y:none}
   table.t.ord .c-pr{grid-column:1/-1;margin-top:4px}.c-cr,.c-up{grid-column:1/-1}
   .row.mid:has(#q){flex-wrap:wrap}.row.mid #q{max-width:none!important;order:5;flex:1 1 100%}
 }
+
+.newtiles{display:flex;gap:10px;flex-wrap:wrap}.newtile{min-height:0!important;min-width:0!important;padding:14px 18px!important;flex:1 1 160px!important}.newtile .kt1{font-size:18px!important}
+@media (max-width:700px){.newtiles{display:grid;grid-template-columns:1fr 1fr}.newtile{padding:12px!important}.newtile .kt1{font-size:16px!important}}

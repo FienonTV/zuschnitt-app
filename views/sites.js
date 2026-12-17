@@ -1,7 +1,7 @@
 // Baustellen: Übersicht aller Baustellen und je Baustelle alle Aufträge (Zuschnitt, Kantung, Aufmaß) mit Filter und „Neu hinzufügen“.
-import { esc, fmtDate, STATUS_DE } from '../lib/util.js?v=mxrda7ux';
-import { get, post, put } from '../lib/api.js?v=mxrda7ux';
-import { modal } from '../ui.js?v=mxrda7ux';
+import { esc, fmtDate, STATUS_DE } from '../lib/util.js?v=mxrdb2af';
+import { get, post, put } from '../lib/api.js?v=mxrdb2af';
+import { modal } from '../ui.js?v=mxrdb2af';
 
 const KIND = { profile: ['✂', 'Zuschnitt'], bend: ['📐', 'Kantung'], both: ['✂📐', 'Zuschnitt + Kantung'], survey: ['🏢', 'Aufmaß'] };
 const norm = (s) => String(s || '').toLowerCase();
@@ -61,8 +61,8 @@ async function detail(el, id, app) {
     el.innerHTML = `<div class="row mid" style="margin-bottom:6px"><button class="ghost" data-act="back">← Baustellen</button></div>
       <div class="card"><div class="row mid"><h1 style="font-size:24px">${esc(S.name)}</h1>${S.ref ? `<span class="tag">${esc(S.ref)}</span>` : ''}${S.closed ? '<span class="tag done">abgeschlossen</span>' : ''}<span class="sp"></span>${id && canNew ? '<button class="ghost" data-act="edit">Bearbeiten</button>' : ''}</div>
         <div class="hint">${esc([S.place, S.customer].filter(Boolean).join(' · ') || S.note || '')}</div>
-        ${id && canNew && !S.closed ? `<div class="hint" style="margin:12px 0 6px">＋ NEU ZU DIESER BAUSTELLE</div><div class="row" style="gap:10px">
-          <button class="kindtile" style="min-height:0;padding:14px 18px;flex:1" data-new="profile"><span class="kt1">✂ Zuschnitt</span></button><button class="kindtile" style="min-height:0;padding:14px 18px;flex:1" data-new="bend"><span class="kt1">📐 Kantung</span></button><button class="kindtile" style="min-height:0;padding:14px 18px;flex:1" data-new="survey"><span class="kt1">🏢 Fassadenaufmaß</span></button></div>` : ''}</div>
+        ${id && canNew && !S.closed ? `<div class="hint" style="margin:12px 0 6px">＋ NEU ZU DIESER BAUSTELLE</div><div class="newtiles">
+          <button class="kindtile newtile" data-new="profile"><span class="kt1">✂ Zuschnitt</span></button><button class="kindtile newtile" data-new="bend"><span class="kt1">📐 Kantung</span></button><button class="kindtile newtile" data-new="survey"><span class="kt1">🏢 Fassadenaufmaß</span></button></div>` : ''}</div>
       <div class="cols" style="align-items:flex-start;gap:16px"><div style="flex:2;min-width:300px">
         <div class="chips">${[['all', 'Alle'], ['profile', 'Zuschnitt'], ['bend', 'Kantung'], ['survey', 'Aufmaß']].map(([k, l]) => `<button class="chip ${kf === k ? 'on' : ''}" data-kf="${k}">${l}</button>`).join('')}<span class="sp"></span>
           ${[['all', 'Alle Status'], ['open', 'Offen'], ['done', 'Fertig']].map(([k, l]) => `<button class="chip ${sf === k ? 'on' : ''}" data-sf="${k}">${l}</button>`).join('')}</div>
