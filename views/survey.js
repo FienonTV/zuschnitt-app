@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrds18u';
-import { get, post, put, del } from '../lib/api.js?v=mxrds18u';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrds18u';
-import { importPlan } from '../lib/planimport.js?v=mxrds18u';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrds18u';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrds18u';
-import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrds18u';
+import { esc, num } from '../lib/util.js?v=mxrdw973';
+import { get, post, put, del } from '../lib/api.js?v=mxrdw973';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrdw973';
+import { importPlan } from '../lib/planimport.js?v=mxrdw973';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrdw973';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrdw973';
+import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrdw973';
 
 const bboxOf = (poly) => { const xs = poly.map((q) => q.x), ys = poly.map((q) => q.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
 const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.reduce((s, q, i) => { const n = poly[(i + 1) % poly.length]; return s + (q.x * n.y - n.x * q.y); }, 0) / 2); return a / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0)) > 0.995; };
