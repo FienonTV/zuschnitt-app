@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxraqvqz';
-import { get, post, put, del } from '../lib/api.js?v=mxraqvqz';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxraqvqz';
-import { importPlan } from '../lib/planimport.js?v=mxraqvqz';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxraqvqz';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering } from '../lib/platemath.js?v=mxraqvqz';
-import { buildDxf } from '../lib/dxfexport.js?v=mxraqvqz';
+import { esc, num } from '../lib/util.js?v=mxrbigab';
+import { get, post, put, del } from '../lib/api.js?v=mxrbigab';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrbigab';
+import { importPlan } from '../lib/planimport.js?v=mxrbigab';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrbigab';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles } from '../lib/platemath.js?v=mxrbigab';
+import { buildDxf } from '../lib/dxfexport.js?v=mxrbigab';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -255,7 +255,7 @@ async function measureView(el, id, app) {
     else if (S.mode === 'plate') {
       if (D.off[key(c, r)]) { app.toast('Diese Fläche ist als „keine Platte“ markiert (Modus „Fläche aus/an“)'); return; }
       const e = effectivePlate(D, c, r);
-      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape });
+      const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape, rasterHoles: (poly) => rasterHoles(poly, D.cols[c], D.raster) });
       if (!res) return;
       if (res.reset) delPath(`plates.${key(c, r)}`); else setPath(`plates.${key(c, r)}`, { poly: res.poly, holes: res.holes, cuts: res.cuts, note: res.note });
       redraw();
