@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrajuqv';
-import { get, post, put, del } from '../lib/api.js?v=mxrajuqv';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrajuqv';
-import { importPlan } from '../lib/planimport.js?v=mxrajuqv';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrajuqv';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates } from '../lib/platemath.js?v=mxrajuqv';
-import { buildDxf } from '../lib/dxfexport.js?v=mxrajuqv';
+import { esc, num } from '../lib/util.js?v=mxrap0va';
+import { get, post, put, del } from '../lib/api.js?v=mxrap0va';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrap0va';
+import { importPlan } from '../lib/planimport.js?v=mxrap0va';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrap0va';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering } from '../lib/platemath.js?v=mxrap0va';
+import { buildDxf } from '../lib/dxfexport.js?v=mxrap0va';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -101,6 +101,10 @@ async function siteView(el, id, app) {
 // ---------------- Ansicht vermessen ----------------
 async function measureView(el, id, app) {
   const V = await get('/api/sv/views/' + id); const D = V.data; D.cols ||= {}; D.rows ||= {}; D.plates ||= {}; D.off ||= {}; D.raster ||= []; D.meta ||= {}; D.secs ||= [];
+  // Baustellenweiter Nummernplan: Maße der Ansichten davor (Reihenfolge wie in der Baustelle) bestimmen die fortlaufenden Nummern
+  let numBase = cloneNumbering(numberingAfter([]));
+  const loadNumBase = async () => { try { const all = await get(`/api/sv/sites/${V.siteId}/data`); const at = all.findIndex((v) => v.id === V.id); numBase = numberingAfter(all.slice(0, at < 0 ? 0 : at).map((v) => v.data)); } catch (e) { console.warn('Nummernplan', e); } };
+  const numbers = () => numberPlates(D, cloneNumbering(numBase));
   const basePanels = D.panels || []; let panels = basePanels, colX = [], rowY = [], topY = 0, leftX = 0;
   const S = { bg: localStorage.getItem('svbg') === '1', mode: 'col', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
   const nCols = Math.max(-1, ...basePanels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...basePanels.map((p) => p.r)) + 1;
@@ -160,7 +164,7 @@ async function measureView(el, id, app) {
     ? { open: ['rgba(255,255,255,.22)', '#6d28d9'], dims: ['rgba(26,115,232,.30)', '#1a73e8'], indiv: ['rgba(232,113,10,.38)', '#e8710a'], off: ['transparent', '#aaa'] }
     : { open: ['#e5e9f0', '#64748b'], dims: ['#bfdbfe', '#1a73e8'], indiv: ['#fed7aa', '#e8710a'], off: ['transparent', '#cbd5e1'] });
   function drawOverlay() {
-    let s = ''; const NUM = numberPlates(D);
+    let s = ''; const NUM = numbers();
     for (const p of panels) {
       const st = plateState(D, p.c, p.r), [fill, stroke] = stateColor()[st]; const selected = (S.mode === 'col' && S.col === p.c) || (S.mode === 'row' && S.row === p.r);
       const sl = st === 'dims' ? effectivePlate(D, p.c, p.r) : null, slp = sl && sl.hl != null ? sl : null;
@@ -320,8 +324,8 @@ async function measureView(el, id, app) {
         case 'bg': S.bg = !S.bg; localStorage.setItem('svbg', S.bg ? '1' : '0'); applyBg(); redraw(); break;
         case 'raster': await rasterDialog(); break;
         case 'nums': {
-          const N = numberPlates(D); const L = panels.filter((p) => N.has(key(p.c, p.r))).sort((a, b) => a.r - b.r || a.c - b.c);
-          const auto = (k) => { const o = { ...D.nums }; const sv = D.nums; D.nums = {}; const n = numberPlates(D).get(k)?.n || ''; D.nums = sv; return n; };
+          await loadNumBase(); redraw(); const N = numbers(); const L = panels.filter((p) => N.has(key(p.c, p.r))).sort((a, b) => a.r - b.r || a.c - b.c);
+          const auto = (k) => { const o = { ...D.nums }; const sv = D.nums; D.nums = {}; const n = numberPlates(D, cloneNumbering(numBase)).get(k)?.n || ''; D.nums = sv; return n; };
           const rows = L.map((p) => { const k = key(p.c, p.r), e = effectivePlate(D, p.c, p.r), bb = e.poly ? e.poly : null; return `<tr><td>S${p.c + 1} / Z${p.r + 1}</td><td>${e.w ? r1(e.w) : ''} × ${e.h ? r1(e.h) : ''}</td><td><input data-numk="${k}" value="${esc(D.nums?.[k] ?? '')}" placeholder="${esc(auto(k))}" style="width:90px"></td></tr>`; }).join('');
           const ok = await modal({ title: `Plattennummern · ${V.name}`, wide: true, html: `<div class="hint" style="margin-bottom:8px">Gleiche Platten (Form, Bohrungen, Ausschnitte) bekommen automatisch dieselbe Nummer – grau vorgegeben. Hier kannst du einzelne Nummern von Hand ändern; leer = automatisch. Nur Platten mit Maßen werden nummeriert.</div><div style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th>Platte</th><th>B × H (mm)</th><th>Nummer</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Noch keine Platte mit Maßen.</td></tr>'}</tbody></table></div>`, buttons: [{ label: 'Abbrechen', value: false }, { label: 'Übernehmen', value: true, cls: 'pri' }],
             onClose: (d) => { S._nums = [...d.querySelectorAll('[data-numk]')].map((i) => [i.dataset.numk, i.value.trim()]); } });
@@ -329,13 +333,13 @@ async function measureView(el, id, app) {
           break;
         }
         case 'dxf': {
-          const probe = buildDxf(D, { gap: 100 });
+          await loadNumBase(); const probe = buildDxf(D, { gap: 100, numbering: cloneNumbering(numBase) });
           const ok = await modal({ title: `DXF-Export · ${V.name}`, html: `<div class="hint" style="margin-bottom:8px">Neue Zeichnung mit den eingegebenen Maßen (mm). Das Raster der Ansicht bleibt erkennbar; die Platten können auseinandergezogen werden. ${probe.count} Platten${probe.skipped ? `, <b>${probe.skipped} ohne Maße werden ausgelassen</b>` : ''}.</div>
             <label class="f">Abstand zwischen den Platten (mm)<input id="dxgap" inputmode="decimal" value="100"></label><label class="f">Zusätzlicher Abstand zwischen Abschnitten (mm)<input id="dxsec" inputmode="decimal" value="600"></label>
             <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="dxh" checked> Bohrungen (Kreis ⌀5)</label><label class="row" style="gap:8px"><input type="checkbox" id="dxc" checked> Ausschnitte</label><label class="row" style="gap:8px"><input type="checkbox" id="dxl" checked> Beschriftung (Nummer, S/Z, Maße)</label>
             <div class="hint" style="margin-top:8px">Ebenen: PLATTEN, BOHRUNG, AUSSCHNITT, TEXT. Als DWG: in CAD „Speichern unter“.</div>`,
             buttons: [{ label: 'Abbrechen', value: false }, { label: 'DXF laden', value: true, cls: 'pri' }], onClose: (d) => { S._dx = { gap: num(d.querySelector('#dxgap').value) ?? 100, secGap: (num(d.querySelector('#dxsec').value) ?? 600) + (num(d.querySelector('#dxgap').value) ?? 100), holes: d.querySelector('#dxh').checked, cuts: d.querySelector('#dxc').checked, labels: d.querySelector('#dxl').checked }; } });
-          if (ok) { const r = buildDxf(D, S._dx); dl(`${V.name.replace(/[^\w\-äöüÄÖÜß]+/g, '_')}.dxf`, new Blob([r.dxf], { type: 'application/dxf' })); app.toast(`${r.count} Platten exportiert`, 'ok'); }
+          if (ok) { const r = buildDxf(D, { ...S._dx, numbering: cloneNumbering(numBase) }); dl(`${V.name.replace(/[^\w\-äöüÄÖÜß]+/g, '_')}.dxf`, new Blob([r.dxf], { type: 'application/dxf' })); app.toast(`${r.count} Platten exportiert`, 'ok'); }
           break;
         }
         case 'list': {
@@ -361,6 +365,6 @@ async function measureView(el, id, app) {
 
   const onResize = () => fitView(); window.addEventListener('resize', onResize);
   let fitted = false; const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (!fitted && stage.clientWidth > 50) { fitted = true; fitView(); } }) : null; ro?.observe(stage);
-  applyBg(); redraw(); setTimeout(fitView, 30);
+  applyBg(); redraw(); setTimeout(fitView, 30); loadNumBase().then(redraw);
   return { destroy() { window.removeEventListener('resize', onResize); ro?.disconnect(); flush(); } };
 }
