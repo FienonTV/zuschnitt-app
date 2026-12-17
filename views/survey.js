@@ -1,11 +1,14 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrcaes0';
-import { get, post, put, del } from '../lib/api.js?v=mxrcaes0';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrcaes0';
-import { importPlan } from '../lib/planimport.js?v=mxrcaes0';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrcaes0';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrcaes0';
-import { buildDxf } from '../lib/dxfexport.js?v=mxrcaes0';
+import { esc, num } from '../lib/util.js?v=mxrcigd1';
+import { get, post, put, del } from '../lib/api.js?v=mxrcigd1';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrcigd1';
+import { importPlan } from '../lib/planimport.js?v=mxrcigd1';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrcigd1';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrcigd1';
+import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrcigd1';
+
+const bboxOf = (poly) => { const xs = poly.map((q) => q.x), ys = poly.map((q) => q.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
+const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.reduce((s, q, i) => { const n = poly[(i + 1) % poly.length]; return s + (q.x * n.y - n.x * q.y); }, 0) / 2); return a / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0)) > 0.995; };
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -106,19 +109,26 @@ async function measureView(el, id, app) {
   const loadNumBase = async () => { try { const all = await get(`/api/sv/sites/${V.siteId}/data`); const at = all.findIndex((v) => v.id === V.id); numBase = numberingAfter(all.slice(0, at < 0 ? 0 : at).map((v) => v.data)); } catch (e) { console.warn('Nummernplan', e); } };
   const numbers = () => numberPlates(D, cloneNumbering(numBase));
   const basePanels = D.panels || []; let panels = basePanels, colX = [], rowY = [], topY = 0, leftX = 0;
-  const S = { bg: localStorage.getItem('svbg') === '1', mode: 'col', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
+  const S = { bg: localStorage.getItem('svbg') === '1', scale: localStorage.getItem('svscale') !== '0', mode: 'none', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
   const nCols = Math.max(-1, ...basePanels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...basePanels.map((p) => p.r)) + 1;
-  const medW0 = basePanels.map((p) => p.w).sort((a, b) => a - b)[Math.floor(basePanels.length / 2)] || 60;
-  // Abschnitte werden in der Darstellung auseinandergezogen (Abstand), jeder Abschnitt bekommt eigene Zeilenmarken
+  let medW0 = 60, fs = 10;
+  // Darstellung: „Maßansicht“ zeichnet die Platten in Istmaßen (Raster wie im Plan, fluchtende Kanten); „Planansicht“ wie im importierten Plan.
+  // Abschnitte werden in beiden Fällen auseinandergezogen, jeder Abschnitt bekommt eigene Zeilenmarken.
   const layout = () => {
-    const gap = medW0 * 0.9; panels = basePanels.map((p) => { const o = secOf(D, p.c) * gap; return o ? { ...p, x: p.x + o } : p; });
+    let base = basePanels;
+    if (S.scale) {
+      const { items } = layoutMm(D, { gap: 10, secGap: 10, estimate: true }); const it = new Map(items.map((i) => [key(i.c, i.r), i]));
+      const maxY = Math.max(0, ...items.flatMap((i) => i.poly.map((q) => q[1])));
+      base = basePanels.map((p) => { const i = it.get(key(p.c, p.r)); if (!i) return p; const xs = i.poly.map((q) => q[0]), ys = i.poly.map((q) => maxY - q[1]); return { ...p, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; });
+    }
+    medW0 = base.map((p) => p.w).sort((a, b) => a - b)[Math.floor(base.length / 2)] || 60; const medH = base.map((p) => p.h).sort((a, b) => a - b)[Math.floor(base.length / 2)] || 30;
+    fs = Math.max(8, Math.min(S.scale ? Math.max(...base.map((p) => p.x + p.w)) / 120 : V.imgW / 120, medH * 0.42));
+    const gap = medW0 * 0.9; panels = base.map((p) => { const o = secOf(D, p.c) * gap; return o ? { ...p, x: p.x + o } : p; });
     colX = [...Array(nCols)].map((_, c) => { const xs = panels.filter((p) => p.c === c).map((p) => p.x + p.w / 2).sort((a, b) => a - b); return xs.length ? xs[Math.floor(xs.length / 2)] : 0; });
     rowY = [...Array(nRows)].map((_, r) => { const ys = panels.filter((p) => p.r === r).map((p) => p.y + p.h / 2).sort((a, b) => a - b); return ys.length ? ys[Math.floor(ys.length / 2)] : 0; });
     topY = Math.min(...panels.map((p) => p.y)); leftX = Math.min(...panels.map((p) => p.x));
   };
   layout();
-  const medH = basePanels.map((p) => p.h).sort((a, b) => a - b)[Math.floor(panels.length / 2)] || 30;
-  const fs = Math.max(8, Math.min(V.imgW / 120, medH * 0.42));
   const secStarts = () => [0, ...D.secs]; const rk = (r, i) => (i ? `${r}_${i}` : `${r}`);
   const rowKnown = (r) => secStarts().every((_, i) => D.rows[rk(r, i)]?.h > 0 || !panels.some((p) => p.r === r && secOf(D, p.c) === i));
   // Versprung erkennen: ab dieser Spalte beginnt die oberste Zeile höher/tiefer als links (mind. 3 Spalten stabil)
@@ -144,19 +154,19 @@ async function measureView(el, id, app) {
 
   // ---- Aufbau ----
   el.innerHTML = `<div class="svtop"><button class="ghost" data-act="back">← ${esc('Baustelle')}</button><b class="svtitle" data-act="renameview">${esc(V.name)}</b><span class="hint" id="svst"></span><span class="sp"></span>
-      <button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button><button class="ghost" data-act="nums">Nummern</button><button class="ghost" data-act="dxf">DXF-Export</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
-    <div class="svmodes" id="svmodes">${[['col', '▥ Spalte'], ['row', '▤ Zeile'], ['plate', '▭ Platte'], ['off', '⊘ Fläche aus/an']].map(([m, l]) => `<button data-mode="${m}">${l}</button>`).join('')}<span class="sp"></span><span class="hint" id="svsum"></span></div>
+      <button class="ghost" data-act="scale" id="svscb"></button><button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button><button class="ghost" data-act="nums">Nummern</button><button class="ghost" data-act="dxf">DXF-Export</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
+    <div class="svmodes" id="svmodes"><span class="hint">Platte antippen = bearbeiten · „S…“ = Spalte · „Z…“ = Zeile</span><span class="sp"></span><span class="hint" id="svsum"></span></div>
     <div class="svwrap"><div class="svstage" id="stage"><div class="svinner" id="inner"><img src="${V.image}" draggable="false" width="${V.imgW}" height="${V.imgH}"><svg id="ov" viewBox="0 0 ${V.imgW} ${V.imgH}" width="${V.imgW}" height="${V.imgH}"></svg></div>
       <div class="svzoom"><button data-act="zin">＋</button><button data-act="zout">−</button><button data-act="zfit">⤢</button></div></div>
       <div class="svside" id="side"></div></div>`;
   const stage = el.querySelector('#stage'), inner = el.querySelector('#inner'), ov = el.querySelector('#ov'), side = el.querySelector('#side');
 
-  const applyBg = () => { inner.querySelector('img').style.display = S.bg ? 'block' : 'none'; el.querySelector('#svbgb').textContent = S.bg ? 'Plan ausblenden' : 'Plan im Hintergrund'; };
+  const applyBg = () => { inner.querySelector('img').style.display = S.bg ? 'block' : 'none'; el.querySelector('#svbgb').textContent = S.bg ? 'Plan ausblenden' : 'Plan im Hintergrund'; el.querySelector('#svbgb').style.display = S.scale ? 'none' : ''; el.querySelector('#svscb').textContent = S.scale ? 'Planansicht' : 'Maßansicht'; if (S.scale) inner.querySelector('img').style.display = 'none'; };
   const applyTf = () => { inner.style.transform = `translate(${S.tf.x}px,${S.tf.y}px) scale(${S.tf.s})`; };
   const fitView = () => {
     const W = stage.clientWidth || 800, H = stage.clientHeight || 500;
     const maxH = Math.max(0, ...Object.values(D.cols).map((c) => (c.holes || []).length)), x0 = leftX - fs * 4.6, y0 = topY - fs * (3.4 + maxH * 0.95), x1 = Math.max(...panels.map((p) => p.x + p.w)) + fs, y1 = Math.max(...panels.map((p) => p.y + p.h)) + fs;
-    const s = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.97; S.tf = { s, x: (W - (x1 - x0) * s) / 2 - x0 * s, y: (H - (y1 - y0) * s) / 2 - y0 * s }; applyTf();
+    const s = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.97; S.tf = { s, x: (W - (x1 - x0) * s) / 2 - x0 * s, y: (H - (y1 - y0) * s) / 2 - y0 * s }; fitExt = ext(); applyTf();
   };
   const zoomAt = (f, cx, cy) => { const t = S.tf, ns = Math.min(8, Math.max(0.1, t.s * f)); const k = ns / t.s; S.tf = { s: ns, x: cx - (cx - t.x) * k, y: cy - (cy - t.y) * k }; applyTf(); };
 
@@ -167,9 +177,9 @@ async function measureView(el, id, app) {
     let s = ''; const NUM = numbers();
     for (const p of panels) {
       const st = plateState(D, p.c, p.r), [fill, stroke] = stateColor()[st]; const selected = (S.mode === 'col' && S.col === p.c) || (S.mode === 'row' && S.row === p.r);
-      const sl = st === 'dims' ? effectivePlate(D, p.c, p.r) : null, slp = sl && sl.hl != null ? sl : null;
+      const sl = st === 'dims' || st === 'indiv' ? effectivePlate(D, p.c, p.r) : null, slp = sl && sl.poly && (sl.hl != null || (st === 'indiv' && !isRectPoly(sl.poly))) ? sl : null;
       const shaped = (p.shape || slp) && st !== 'off', pf = selected ? 'rgba(250,204,21,.55)' : fill, ps = selected ? '#ca8a04' : stroke;
-      const shp = slp ? slp.poly.map((q) => [q.x / slp.w, q.y / slp.h]) : p.shape;
+      const bbp = slp ? bboxOf(slp.poly) : null; const shp = slp ? slp.poly.map((q) => [(q.x - bbp.x0) / (bbp.x1 - bbp.x0 || 1), (q.y - bbp.y0) / (bbp.y1 - bbp.y0 || 1)]) : p.shape;
       if (shaped) s += `<path d="${shp.map(([u, v], i) => `${i ? 'L' : 'M'}${p.x + u * p.w},${p.y + v * p.h}`).join('')}Z" fill="${pf}" stroke="${ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" pointer-events="none"/>`;
       s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${shaped ? 'transparent' : pf}" stroke="${shaped ? 'none' : ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
       if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); const nn = NUM.get(key(p.c, p.r)); if (nn && f >= 6) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 - f * 0.75}" font-size="${f * 1.1}" text-anchor="middle" fill="#b45309" pointer-events="none" font-weight="800">${esc(nn.n)}</text>`; if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${e.hl != null ? `${r1(e.hl)}/${r1(e.hr)}` : r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
@@ -195,7 +205,7 @@ async function measureView(el, id, app) {
   function drawSummary() {
     const live = panels.filter((p) => !D.off[key(p.c, p.r)]); const n = (st) => live.filter((p) => plateState(D, p.c, p.r) === st).length;
     el.querySelector('#svsum').textContent = `${live.length} Platten · ${n('dims')} mit Spalte/Zeile · ${n('indiv')} individuell · ${n('open')} offen`;
-    el.querySelectorAll('#svmodes [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === S.mode));
+    
   }
   const holeRow = (h, i) => `<div class="row" style="flex-wrap:nowrap;gap:6px;margin-bottom:6px"><select data-hole-from="${i}"><option value="L" ${h.from !== 'R' ? 'selected' : ''}>von links</option><option value="R" ${h.from === 'R' ? 'selected' : ''}>von rechts</option></select><input data-hole-mm="${i}" inputmode="decimal" value="${h.mm}" style="width:90px"><span>mm</span><button data-act="delhole" data-i="${i}">✕</button></div>`;
   function drawSide() {
@@ -223,10 +233,11 @@ async function measureView(el, id, app) {
         ${sg != null ? `<div class="sec-sug">Versprung erkannt ab Spalte S${sg + 1}.<br><button data-act="addsec" data-c="${sg}">Abschnitt ab S${sg + 1} anlegen</button></div>` : ''}
         ${D.secs.map((c) => `<div class="row" style="gap:6px;margin-top:6px"><span>Abschnitt ab S${c + 1}</span><button class="ghost" data-act="delsec" data-c="${c}">✕ entfernen</button></div>`).join('')}
         <div class="row" style="gap:6px;margin-top:8px"><button class="ghost" data-act="addsecat">＋ Abschnitt ab Spalte …</button></div></div>`;
-    } else if (S.mode === 'plate') side.innerHTML = '<div class="hint">Platte antippen: Form, Ecken und Bohrungen dieser einen Platte bearbeiten. Platten mit eigenen Maßen sind orange (*).</div>';
-    else side.innerHTML = '<div class="hint">Fläche antippen, die keine Platte ist (oder wieder eine sein soll). Ausgeblendete Flächen sind gestrichelt.</div>';
+    } else side.innerHTML = '<div class="hint">Platte antippen: Form, Ecken, Bohrungen und Ausschnitte bearbeiten. Das Feld „S…“ öffnet die Spalte (Breite, Bohrraster), das Feld „Z…“ die Zeile (Höhe, Schräge). Platten mit eigenen Maßen sind orange (*).</div>';
   }
-  const redraw = () => { drawOverlay(); drawSummary(); drawSide(); };
+  let fitExt = null; // Ausdehnung beim letzten Einpassen – ändert sich die Maßansicht stark (neue Maße), wird neu eingepasst
+  const ext = () => ({ w: Math.max(...panels.map((p) => p.x + p.w)) - leftX, h: Math.max(...panels.map((p) => p.y + p.h)) - topY });
+  const redraw = () => { if (S.scale) { layout(); const e = ext(); if (fitExt && (Math.abs(e.w / fitExt.w - 1) > 0.25 || Math.abs(e.h / fitExt.h - 1) > 0.25)) { fitView(); } } drawOverlay(); drawSummary(); drawSide(); };
 
   // ---- Pan / Zoom / Tippen ----
   const ptrs = new Map(); let gest = null;
@@ -249,11 +260,8 @@ async function measureView(el, id, app) {
     if (gc) { S.mode = 'col'; S.col = +gc.dataset.col; redraw(); return; }
     if (gr) { S.mode = 'row'; S.row = +gr.dataset.row; redraw(); return; }
     if (!pr) return; const c = +pr.dataset.c, r = +pr.dataset.r, p = panels.find((x) => x.c === c && x.r === r);
-    if (S.mode === 'col') { S.col = c; redraw(); }
-    else if (S.mode === 'row') { S.row = r; redraw(); }
-    else if (S.mode === 'off') { if (D.off[key(c, r)]) delPath(`off.${key(c, r)}`); else setPath(`off.${key(c, r)}`, true); redraw(); }
-    else if (S.mode === 'plate') {
-      if (D.off[key(c, r)]) { app.toast('Diese Fläche ist als „keine Platte“ markiert (Modus „Fläche aus/an“)'); return; }
+    if (D.off[key(c, r)]) { delPath(`off.${key(c, r)}`); app.toast('Fläche ist wieder eine Platte', 'ok'); redraw(); return; }
+    {
       const e = effectivePlate(D, c, r);
       const res = await openPlateEditor(app, { title: `Platte S${c + 1} / Z${r + 1}`, poly: e.poly, holes: e.holes, cuts: e.cuts, note: e.note, canReset: e.custom, aspect: p.w / p.h, shape: p.shape, rasterYs: (poly, x) => rasterYsAt(poly, x, D.raster) });
       if (!res) return;
@@ -311,8 +319,7 @@ async function measureView(el, id, app) {
   // ---- Kopfleiste ----
   const csv = () => { const L = plateList(D); const head = ['Spalte', 'Zeile', 'Stand', 'Breite mm', 'Höhe mm', 'Ecken', 'Bohrungen', 'Ausschnitte', 'Notiz']; return '﻿' + [head, ...L.map((p) => [p.c, p.r, { dims: 'Spalte/Zeile', indiv: 'individuell', open: 'offen' }[p.state], p.w, p.h, p.points, p.holes, p.cuts, p.note])].map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n'); };
   el.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-act],[data-mode]'); if (!t) return;
-    if (t.dataset.mode) { S.mode = t.dataset.mode; redraw(); return; }
+    const t = e.target.closest('[data-act]'); if (!t) return;
     try {
       switch (t.dataset.act) {
         case 'back': flush(); await chain; app.go('#/survey/site/' + V.siteId); break;
@@ -321,6 +328,7 @@ async function measureView(el, id, app) {
         case 'zfit': fitView(); break;
         case 'renameview': { const n = await promptBox('Ansicht umbenennen', 'Name', V.name); if (n && n.trim()) { await put('/api/sv/views/' + id, { name: n.trim() }); V.name = n.trim(); el.querySelector('.svtitle').textContent = V.name; } break; }
         case 'delview': if (await confirmBox(`Ansicht „${V.name}“ mit allen Maßen löschen?`, 'Löschen', 'Abbrechen', true)) { await del('/api/sv/views/' + id); app.go('#/survey/site/' + V.siteId); } break;
+        case 'scale': S.scale = !S.scale; localStorage.setItem('svscale', S.scale ? '1' : '0'); applyBg(); layout(); fitView(); redraw(); break;
         case 'bg': S.bg = !S.bg; localStorage.setItem('svbg', S.bg ? '1' : '0'); applyBg(); redraw(); break;
         case 'raster': await rasterDialog(); break;
         case 'nums': {
