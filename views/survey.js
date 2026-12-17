@@ -1,10 +1,10 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxr532z4';
-import { get, post, put, del } from '../lib/api.js?v=mxr532z4';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr532z4';
-import { importPlan } from '../lib/planimport.js?v=mxr532z4';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxr532z4';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr532z4';
+import { esc, num } from '../lib/util.js?v=mxr59hod';
+import { get, post, put, del } from '../lib/api.js?v=mxr59hod';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr59hod';
+import { importPlan } from '../lib/planimport.js?v=mxr59hod';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxr59hod';
+import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr59hod';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -186,10 +186,11 @@ async function measureView(el, id, app) {
       if (S.row == null) { side.innerHTML = '<div class="hint">Zeile wählen: Platte oder das Feld „Z…“ links antippen.</div>'; return; }
       const r = S.row, ps = inRow(r), st = secStarts(), sg = suggestSec();
       const secs = st.map((c0, i) => { const c1 = (st[i + 1] ?? nCols) - 1; if (!panels.some((p) => p.r === r && p.c >= c0 && p.c <= c1)) return ''; const d = D.rows[rk(r, i)] || {};
+        const miss = []; for (let cc = c0; cc <= c1; cc++) if (!(D.cols[cc]?.w > 0) && panels.some((p) => p.c === cc)) miss.push(cc);
         const sv = d.slope || '', hd = st.length > 1 ? `Abschnitt ${i + 1} (S${c0 + 1}–S${c1 + 1}) · ` : '';
         return `<div class="sec-box" style="margin-top:6px"><label class="f">${hd}Verlauf<select data-rs="${i}"><option value="">gerade</option><option value="top"${sv === 'top' ? ' selected' : ''}>schräg – Schräge oben</option><option value="bottom"${sv === 'bottom' ? ' selected' : ''}>schräg – Schräge unten</option></select></label>
         <label class="f">Höhe${sv ? ' links' : ''} (mm)<input data-rh="${i}" inputmode="decimal" value="${d.h ?? ''}" placeholder="z. B. 540"></label>
-        ${sv ? `<label class="f">Höhe rechts (mm)<input data-rhr="${i}" inputmode="decimal" value="${d.hr ?? ''}" placeholder="z. B. 900"></label><label class="f">Fugenbreite (mm)<input data-rfug="${i}" inputmode="decimal" value="${d.fuge ?? 10}"></label><div class="hint">Jede Platte bekommt ihre eigene Höhe links/rechts; die Schräge läuft über die ganze Zeile inkl. Fugen.</div>` : ''}</div>`; }).join('');
+        ${sv && miss.length ? `<div class="sec-sug">Schräge wird erst berechnet, wenn die Breite fehlt: ${miss.map((c) => 'S' + (c + 1)).join(', ')} (Lücken zählen mit ihrer Breite mit).</div>` : ''}${sv ? `<label class="f">Höhe rechts (mm)<input data-rhr="${i}" inputmode="decimal" value="${d.hr ?? ''}" placeholder="z. B. 900"></label><label class="f">Fugenbreite (mm)<input data-rfug="${i}" inputmode="decimal" value="${d.fuge ?? 10}"></label><div class="hint">Jede Platte bekommt ihre eigene Höhe links/rechts; die Schräge läuft über die ganze Zeile inkl. Fugen.</div>` : ''}</div>`; }).join('');
       side.innerHTML = `<h3>Zeile ${r + 1} <span class="hint">· ${ps.length} Platten</span></h3>${secs}
         <div class="row" style="gap:6px;margin-top:8px"><button data-act="rowsall">Höhe auf alle Zeilen</button></div>
         <div class="hint" style="margin-top:10px">Gilt für alle Platten der Zeile (im jeweiligen Abschnitt), solange eine Platte keine eigenen Maße hat.</div>
