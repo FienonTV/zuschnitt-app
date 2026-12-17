@@ -1,10 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxr7krsu';
-import { get, post, put, del } from '../lib/api.js?v=mxr7krsu';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxr7krsu';
-import { importPlan } from '../lib/planimport.js?v=mxr7krsu';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxr7krsu';
-import { key, secOf, plateState, effectivePlate, plateList, r1 } from '../lib/platemath.js?v=mxr7krsu';
+import { esc, num } from '../lib/util.js?v=mxrajuqv';
+import { get, post, put, del } from '../lib/api.js?v=mxrajuqv';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrajuqv';
+import { importPlan } from '../lib/planimport.js?v=mxrajuqv';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxrajuqv';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates } from '../lib/platemath.js?v=mxrajuqv';
+import { buildDxf } from '../lib/dxfexport.js?v=mxrajuqv';
 
 export async function mount(el, args, app) {
   if (args[0] === 'site') return siteView(el, args[1], app);
@@ -139,7 +140,7 @@ async function measureView(el, id, app) {
 
   // ---- Aufbau ----
   el.innerHTML = `<div class="svtop"><button class="ghost" data-act="back">← ${esc('Baustelle')}</button><b class="svtitle" data-act="renameview">${esc(V.name)}</b><span class="hint" id="svst"></span><span class="sp"></span>
-      <button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
+      <button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button><button class="ghost" data-act="nums">Nummern</button><button class="ghost" data-act="dxf">DXF-Export</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
     <div class="svmodes" id="svmodes">${[['col', '▥ Spalte'], ['row', '▤ Zeile'], ['plate', '▭ Platte'], ['off', '⊘ Fläche aus/an']].map(([m, l]) => `<button data-mode="${m}">${l}</button>`).join('')}<span class="sp"></span><span class="hint" id="svsum"></span></div>
     <div class="svwrap"><div class="svstage" id="stage"><div class="svinner" id="inner"><img src="${V.image}" draggable="false" width="${V.imgW}" height="${V.imgH}"><svg id="ov" viewBox="0 0 ${V.imgW} ${V.imgH}" width="${V.imgW}" height="${V.imgH}"></svg></div>
       <div class="svzoom"><button data-act="zin">＋</button><button data-act="zout">−</button><button data-act="zfit">⤢</button></div></div>
@@ -159,7 +160,7 @@ async function measureView(el, id, app) {
     ? { open: ['rgba(255,255,255,.22)', '#6d28d9'], dims: ['rgba(26,115,232,.30)', '#1a73e8'], indiv: ['rgba(232,113,10,.38)', '#e8710a'], off: ['transparent', '#aaa'] }
     : { open: ['#e5e9f0', '#64748b'], dims: ['#bfdbfe', '#1a73e8'], indiv: ['#fed7aa', '#e8710a'], off: ['transparent', '#cbd5e1'] });
   function drawOverlay() {
-    let s = '';
+    let s = ''; const NUM = numberPlates(D);
     for (const p of panels) {
       const st = plateState(D, p.c, p.r), [fill, stroke] = stateColor()[st]; const selected = (S.mode === 'col' && S.col === p.c) || (S.mode === 'row' && S.row === p.r);
       const sl = st === 'dims' ? effectivePlate(D, p.c, p.r) : null, slp = sl && sl.hl != null ? sl : null;
@@ -167,7 +168,7 @@ async function measureView(el, id, app) {
       const shp = slp ? slp.poly.map((q) => [q.x / slp.w, q.y / slp.h]) : p.shape;
       if (shaped) s += `<path d="${shp.map(([u, v], i) => `${i ? 'L' : 'M'}${p.x + u * p.w},${p.y + v * p.h}`).join('')}Z" fill="${pf}" stroke="${ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" pointer-events="none"/>`;
       s += `<rect data-c="${p.c}" data-r="${p.r}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${shaped ? 'transparent' : pf}" stroke="${shaped ? 'none' : ps}" stroke-width="${selected ? fs * 0.22 : fs * 0.12}" ${st === 'off' ? `stroke-dasharray="${fs * 0.4} ${fs * 0.4}"` : ''}/>`;
-      if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${e.hl != null ? `${r1(e.hl)}/${r1(e.hr)}` : r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
+      if (st === 'dims' || st === 'indiv') { const e = effectivePlate(D, p.c, p.r); const b = e.poly; const w = Math.max(...b.map((q) => q.x)) - Math.min(...b.map((q) => q.x)), h = Math.max(...b.map((q) => q.y)) - Math.min(...b.map((q) => q.y)); const f = Math.min(p.h * 0.3, p.w * 0.14, fs * 1.1); const nn = NUM.get(key(p.c, p.r)); if (nn && f >= 6) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 - f * 0.75}" font-size="${f * 1.1}" text-anchor="middle" fill="#b45309" pointer-events="none" font-weight="800">${esc(nn.n)}</text>`; if (f >= 5) s += `<text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + f * 0.35}" font-size="${f}" text-anchor="middle" fill="#0b2a5b" pointer-events="none" font-weight="700">${r1(w)}×${e.hl != null ? `${r1(e.hl)}/${r1(e.hr)}` : r1(h)}${st === 'indiv' ? '*' : ''}</text>`; }
     }
     const botY = Math.max(...panels.map((p) => p.y + p.h));
     for (let c = 0; c < nCols; c++) { const on = S.mode === 'col' && S.col === c; const w = fs * 3.2; s += `<g data-col="${c}" style="cursor:pointer"><rect x="${colX[c] - w / 2}" y="${topY - fs * 2.6}" width="${w}" height="${fs * 1.9}" rx="${fs * 0.4}" fill="${on ? '#facc15' : D.cols[c]?.w > 0 ? '#1a73e8' : '#fff'}" stroke="#1d2330" stroke-width="${fs * 0.1}"/><text x="${colX[c]}" y="${topY - fs * 1.25}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="${on ? '#1d2330' : D.cols[c]?.w > 0 ? '#fff' : '#1d2330'}" pointer-events="none">S${c + 1}</text></g>`; }
@@ -318,6 +319,25 @@ async function measureView(el, id, app) {
         case 'delview': if (await confirmBox(`Ansicht „${V.name}“ mit allen Maßen löschen?`, 'Löschen', 'Abbrechen', true)) { await del('/api/sv/views/' + id); app.go('#/survey/site/' + V.siteId); } break;
         case 'bg': S.bg = !S.bg; localStorage.setItem('svbg', S.bg ? '1' : '0'); applyBg(); redraw(); break;
         case 'raster': await rasterDialog(); break;
+        case 'nums': {
+          const N = numberPlates(D); const L = panels.filter((p) => N.has(key(p.c, p.r))).sort((a, b) => a.r - b.r || a.c - b.c);
+          const auto = (k) => { const o = { ...D.nums }; const sv = D.nums; D.nums = {}; const n = numberPlates(D).get(k)?.n || ''; D.nums = sv; return n; };
+          const rows = L.map((p) => { const k = key(p.c, p.r), e = effectivePlate(D, p.c, p.r), bb = e.poly ? e.poly : null; return `<tr><td>S${p.c + 1} / Z${p.r + 1}</td><td>${e.w ? r1(e.w) : ''} × ${e.h ? r1(e.h) : ''}</td><td><input data-numk="${k}" value="${esc(D.nums?.[k] ?? '')}" placeholder="${esc(auto(k))}" style="width:90px"></td></tr>`; }).join('');
+          const ok = await modal({ title: `Plattennummern · ${V.name}`, wide: true, html: `<div class="hint" style="margin-bottom:8px">Gleiche Platten (Form, Bohrungen, Ausschnitte) bekommen automatisch dieselbe Nummer – grau vorgegeben. Hier kannst du einzelne Nummern von Hand ändern; leer = automatisch. Nur Platten mit Maßen werden nummeriert.</div><div style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th>Platte</th><th>B × H (mm)</th><th>Nummer</th></tr></thead><tbody>${rows || '<tr><td colspan="3">Noch keine Platte mit Maßen.</td></tr>'}</tbody></table></div>`, buttons: [{ label: 'Abbrechen', value: false }, { label: 'Übernehmen', value: true, cls: 'pri' }],
+            onClose: (d) => { S._nums = [...d.querySelectorAll('[data-numk]')].map((i) => [i.dataset.numk, i.value.trim()]); } });
+          if (ok) { for (const [k, v] of S._nums) { const cur = D.nums?.[k] ?? ''; if (v === cur) continue; if (!v || v === auto(k)) { if (D.nums) delete D.nums[k]; delPath('nums.' + k); } else { D.nums ||= {}; D.nums[k] = v; setPath('nums.' + k, v); } } redraw(); app.toast('Nummern gespeichert', 'ok'); }
+          break;
+        }
+        case 'dxf': {
+          const probe = buildDxf(D, { gap: 100 });
+          const ok = await modal({ title: `DXF-Export · ${V.name}`, html: `<div class="hint" style="margin-bottom:8px">Neue Zeichnung mit den eingegebenen Maßen (mm). Das Raster der Ansicht bleibt erkennbar; die Platten können auseinandergezogen werden. ${probe.count} Platten${probe.skipped ? `, <b>${probe.skipped} ohne Maße werden ausgelassen</b>` : ''}.</div>
+            <label class="f">Abstand zwischen den Platten (mm)<input id="dxgap" inputmode="decimal" value="100"></label><label class="f">Zusätzlicher Abstand zwischen Abschnitten (mm)<input id="dxsec" inputmode="decimal" value="600"></label>
+            <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="dxh" checked> Bohrungen (Kreis ⌀5)</label><label class="row" style="gap:8px"><input type="checkbox" id="dxc" checked> Ausschnitte</label><label class="row" style="gap:8px"><input type="checkbox" id="dxl" checked> Beschriftung (Nummer, S/Z, Maße)</label>
+            <div class="hint" style="margin-top:8px">Ebenen: PLATTEN, BOHRUNG, AUSSCHNITT, TEXT. Als DWG: in CAD „Speichern unter“.</div>`,
+            buttons: [{ label: 'Abbrechen', value: false }, { label: 'DXF laden', value: true, cls: 'pri' }], onClose: (d) => { S._dx = { gap: num(d.querySelector('#dxgap').value) ?? 100, secGap: (num(d.querySelector('#dxsec').value) ?? 600) + (num(d.querySelector('#dxgap').value) ?? 100), holes: d.querySelector('#dxh').checked, cuts: d.querySelector('#dxc').checked, labels: d.querySelector('#dxl').checked }; } });
+          if (ok) { const r = buildDxf(D, S._dx); dl(`${V.name.replace(/[^\w\-äöüÄÖÜß]+/g, '_')}.dxf`, new Blob([r.dxf], { type: 'application/dxf' })); app.toast(`${r.count} Platten exportiert`, 'ok'); }
+          break;
+        }
         case 'list': {
           const L = plateList(D); const lab = { dims: 'Spalte/Zeile', indiv: 'individuell', open: 'offen' };
           const ok = await modal({ title: `Platten · ${V.name}`, wide: true, html: `<div style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th>Sp.</th><th>Zeile</th><th>Stand</th><th>B × H (mm)</th><th>Ecken</th><th>Bohr.</th></tr></thead><tbody>${L.map((p) => `<tr><td>${p.c}</td><td>${p.r}</td><td>${lab[p.state]}</td><td>${p.w !== '' ? `${p.w} × ${p.h}` : '–'}</td><td>${p.points}</td><td>${p.holes}</td></tr>`).join('')}</tbody></table></div>`, buttons: [{ label: 'Schließen', value: false }, { label: 'CSV laden', value: true, cls: 'pri' }] });
