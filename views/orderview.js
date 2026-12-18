@@ -1,10 +1,10 @@
-import { esc, fmt, fmtDate, fmtDateTime, fmtDur, isoDay, STATUS_DE } from '../lib/util.js?v=mxsuiobk';
-import { get, post, del } from '../lib/api.js?v=mxsuiobk';
-import { planHTML, checklistHTML, colorizer } from '../lib/planview.js?v=mxsuiobk';
-import { confirmBox, promptBox } from '../ui.js?v=mxsuiobk';
-import { LOGO } from '../lib/assets.js?v=mxsuiobk';
-import { bendSVG, maßText, abwicklung, lensText, seqText } from '../lib/bend.js?v=mxsuiobk';
-import { sheetHTML } from '../lib/sheetplan.js?v=mxsuiobk';
+import { esc, fmt, fmtDate, fmtDateTime, fmtDur, isoDay, STATUS_DE } from '../lib/util.js?v=mxt2wkbp';
+import { get, post, del } from '../lib/api.js?v=mxt2wkbp';
+import { planHTML, checklistHTML, colorizer } from '../lib/planview.js?v=mxt2wkbp';
+import { confirmBox, promptBox } from '../ui.js?v=mxt2wkbp';
+import { LOGO } from '../lib/assets.js?v=mxt2wkbp';
+import { bendSVG, maßText, abwicklung, lensText, seqText } from '../lib/bend.js?v=mxt2wkbp';
+import { sheetHTML } from '../lib/sheetplan.js?v=mxt2wkbp';
 const bendBlock = (o, big = false) => { const L = o.data?.bends || []; if (!L.length) return ''; const dd = (m) => (window.__bendCfg?.materials || []).find((x) => x.name === m)?.deduct90 || 0;
   return `<h2 style="margin:14px 0 6px">Kantteile (${L.reduce((a, b) => a + b.qty, 0)} Stück)</h2>${L.map((b, i) => { const t = new Set(o.ticks?.['b.' + i] || []); return `<div class="bendcard"><div class="thumbbox">${bendSVG(b.pts, { w: big ? 330 : 240, h: big ? 190 : 140, color: b.color, side: b.side, dims: true })}</div><div style="flex:1;min-width:220px"><b>Pos. ${i + 1} · ${esc(b.bez || 'Kantteil')}</b><div>${esc(b.material)} · RAL ${esc(b.color)} · <b>${esc(lensText(b))}</b> mm${o.ticks ? ` <span class="tag">${t.size}/${b.qty} gekantet</span>` : ''}</div><div class="hint">${esc(maßText(b.pts))}</div><div class="hint">Breite ${esc(b.abw ?? abwicklung(b.pts, dd(b.material)).ab)} mm · ${esc(seqText(b))}</div></div></div>`; }).join('')}${sheetHTML(o.data?.sheetPlan, esc)}`; };
 
