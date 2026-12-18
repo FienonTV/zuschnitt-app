@@ -1,4 +1,4 @@
-import{A as e,E as t}from"./index-Cr0i9ZOH.js";import{o as n,r}from"./api-No8XAYOJ.js";import{a as i,c as a,i as o,m as s,n as c,o as l,r as u,s as d,t as f}from"./printer-CJTG0lEW.js";async function p(p,m,h){let g=await r(`/api/labels`),_=null,v=()=>{let t=u();p.innerHTML=`<h1 style="font-size:22px;margin-bottom:10px">Drucker &amp; Gerät</h1>
+import{A as e,E as t}from"./index-KrkspiA5.js";import{o as n,r}from"./api-B5g4yTBN.js";import{a as i,c as a,i as o,m as s,n as c,o as l,r as u,s as d,t as f}from"./printer-Bg4bhmbw.js";async function p(p,m,h){let g=await r(`/api/labels`),_=null,v=()=>{let t=u();p.innerHTML=`<h1 style="font-size:22px;margin-bottom:10px">Drucker &amp; Gerät</h1>
       <div class="info">Diese Einstellungen gelten nur für <b>dieses Tablet</b>. Der Drucker muss im selben WLAN erreichbar sein.</div>
       <div class="card"><h2>🏷 Etikettendrucker (Zebra, Netzwerk)</h2>
         <div class="row"><label class="f" style="flex:1;min-width:200px">Drucker-Adresse (IP)<input id="host" value="${e(t.host)}" placeholder="z. B. 192.168.0.50" inputmode="decimal"></label>
