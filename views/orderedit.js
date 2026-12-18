@@ -1,10 +1,10 @@
-import { esc, num, isoDay } from '../lib/util.js?v=mxrke5e5';
-import { get, post, put } from '../lib/api.js?v=mxrke5e5';
-import { optimizeMaterial } from '../lib/optimizer.js?v=mxrke5e5';
-import { planHTML } from '../lib/planview.js?v=mxrke5e5';
-import { modal, confirmBox } from '../ui.js?v=mxrke5e5';
-import { bendSVG, openBendEditor, abwicklung, maßText, colorHex, lensText, seqText } from '../lib/bend.js?v=mxrke5e5';
-import { planSheets, sheetHTML } from '../lib/sheetplan.js?v=mxrke5e5';
+import { esc, num, isoDay } from '../lib/util.js?v=mxsuiobk';
+import { get, post, put } from '../lib/api.js?v=mxsuiobk';
+import { optimizeMaterial } from '../lib/optimizer.js?v=mxsuiobk';
+import { planHTML } from '../lib/planview.js?v=mxsuiobk';
+import { modal, confirmBox } from '../ui.js?v=mxsuiobk';
+import { bendSVG, openBendEditor, abwicklung, maßText, colorHex, lensText, seqText } from '../lib/bend.js?v=mxsuiobk';
+import { planSheets, sheetHTML } from '../lib/sheetplan.js?v=mxsuiobk';
 
 const blankMat = () => ({ materialId: null, name: '', kerf: 3, stocks: [{ len: '', qty: '', price: '' }], parts: [{ label: '', len: '', qty: '' }] });
 

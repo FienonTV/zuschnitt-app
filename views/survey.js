@@ -1,11 +1,11 @@
 // Aufmaß: Baustellen → Pläne (PDF/Bild) → Ansichten mit erkannten Platten → Maße je Spalte/Zeile/Platte.
-import { esc, num } from '../lib/util.js?v=mxrke5e5';
-import { get, post, put, del } from '../lib/api.js?v=mxrke5e5';
-import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxrke5e5';
-import { importPlan } from '../lib/planimport.js?v=mxrke5e5';
-import { openPlateEditor } from '../lib/plateedit.js?v=mxrke5e5';
-import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxrke5e5';
-import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxrke5e5';
+import { esc, num } from '../lib/util.js?v=mxsuiobk';
+import { get, post, put, del } from '../lib/api.js?v=mxsuiobk';
+import { modal, confirmBox, promptBox, dl } from '../ui.js?v=mxsuiobk';
+import { importPlan } from '../lib/planimport.js?v=mxsuiobk';
+import { openPlateEditor } from '../lib/plateedit.js?v=mxsuiobk';
+import { key, secOf, plateState, effectivePlate, plateList, r1, numberPlates, numberingAfter, cloneNumbering, rasterHoles, rasterYsAt } from '../lib/platemath.js?v=mxsuiobk';
+import { buildDxf, layoutMm } from '../lib/dxfexport.js?v=mxsuiobk';
 
 const bboxOf = (poly) => { const xs = poly.map((q) => q.x), ys = poly.map((q) => q.y); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
 const isRectPoly = (poly) => { const b = bboxOf(poly); const a = Math.abs(poly.reduce((s, q, i) => { const n = poly[(i + 1) % poly.length]; return s + (q.x * n.y - n.x * q.y); }, 0) / 2); return a / Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0)) > 0.995; };
@@ -90,7 +90,7 @@ async function measureView(el, id, app) {
   const loadNumBase = async () => { try { const all = await get(`/api/sv/sites/${V.siteId}/data`); const at = all.findIndex((v) => v.id === V.id); numBase = numberingAfter(all.slice(0, at < 0 ? 0 : at).map((v) => v.data)); } catch (e) { console.warn('Nummernplan', e); } };
   const numbers = () => numberPlates(D, cloneNumbering(numBase));
   const basePanels = D.panels || []; let panels = basePanels, colX = [], rowY = [], topY = 0, leftX = 0;
-  const S = { bg: localStorage.getItem('svbg') === '1', scale: localStorage.getItem('svscale') !== '0', mode: 'none', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
+  const S = { bg: localStorage.getItem('svbg') === '1', scale: false, mode: 'none', col: null, row: null, tf: { s: 1, x: 0, y: 0 }, saving: 0, savedAt: 0 };
   const nCols = Math.max(-1, ...basePanels.map((p) => p.c)) + 1, nRows = Math.max(-1, ...basePanels.map((p) => p.r)) + 1;
   let medW0 = 60, fs = 10;
   // Darstellung: „Maßansicht“ zeichnet die Platten in Istmaßen (Raster wie im Plan, fluchtende Kanten); „Planansicht“ wie im importierten Plan.
@@ -135,14 +135,14 @@ async function measureView(el, id, app) {
 
   // ---- Aufbau ----
   el.innerHTML = `<div class="svtop"><button class="ghost" data-act="back">← ${esc('Baustelle')}</button><b class="svtitle" data-act="renameview">${esc(V.name)}</b><span class="hint" id="svst"></span><span class="sp"></span>
-      <button class="ghost" data-act="scale" id="svscb"></button><button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button><button class="ghost" data-act="nums">Nummern</button><button class="ghost" data-act="dxf">DXF-Export</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
+      <button class="ghost" data-act="bg" id="svbgb"></button><button class="ghost" data-act="raster">Höhenraster</button><button class="ghost" data-act="list">Liste</button><button class="ghost" data-act="nums">Nummern</button><button class="ghost" data-act="dxf">DXF-Export</button>${app.user.isOffice ? '<button class="ghost danger" data-act="delview">✕</button>' : ''}</div>
     <div class="svmodes" id="svmodes"><span class="hint">Platte antippen = bearbeiten · „S…“ = Spalte · „Z…“ = Zeile</span><span class="sp"></span><span class="hint" id="svsum"></span></div>
     <div class="svwrap"><div class="svstage" id="stage"><div class="svinner" id="inner"><img src="${V.image}" draggable="false" width="${V.imgW}" height="${V.imgH}"><svg id="ov" viewBox="0 0 ${V.imgW} ${V.imgH}" width="${V.imgW}" height="${V.imgH}"></svg></div>
       <div class="svzoom"><button data-act="zin">＋</button><button data-act="zout">−</button><button data-act="zfit">⤢</button></div></div>
       <div class="svside" id="side"></div></div>`;
   const stage = el.querySelector('#stage'), inner = el.querySelector('#inner'), ov = el.querySelector('#ov'), side = el.querySelector('#side');
 
-  const applyBg = () => { inner.querySelector('img').style.display = S.bg ? 'block' : 'none'; el.querySelector('#svbgb').textContent = S.bg ? 'Plan ausblenden' : 'Plan im Hintergrund'; el.querySelector('#svbgb').style.display = S.scale ? 'none' : ''; el.querySelector('#svscb').textContent = S.scale ? 'Planansicht' : 'Maßansicht'; if (S.scale) inner.querySelector('img').style.display = 'none'; };
+  const applyBg = () => { inner.querySelector('img').style.display = S.bg ? 'block' : 'none'; el.querySelector('#svbgb').textContent = S.bg ? 'Plan ausblenden' : 'Plan im Hintergrund'; el.querySelector('#svbgb').style.display = S.scale ? 'none' : ''; if (S.scale) inner.querySelector('img').style.display = 'none'; };
   const applyTf = () => { inner.style.transform = `translate(${S.tf.x}px,${S.tf.y}px) scale(${S.tf.s})`; };
   const fitView = () => {
     const W = stage.clientWidth || 800, H = stage.clientHeight || 500;
@@ -315,7 +315,6 @@ async function measureView(el, id, app) {
         case 'zfit': fitView(); break;
         case 'renameview': { const n = await promptBox('Ansicht umbenennen', 'Name', V.name); if (n && n.trim()) { await put('/api/sv/views/' + id, { name: n.trim() }); V.name = n.trim(); el.querySelector('.svtitle').textContent = V.name; } break; }
         case 'delview': if (await confirmBox(`Ansicht „${V.name}“ mit allen Maßen löschen?`, 'Löschen', 'Abbrechen', true)) { await del('/api/sv/views/' + id); app.go('#/survey/site/' + V.siteId); } break;
-        case 'scale': S.scale = !S.scale; localStorage.setItem('svscale', S.scale ? '1' : '0'); applyBg(); layout(); fitView(); redraw(); break;
         case 'bg': S.bg = !S.bg; localStorage.setItem('svbg', S.bg ? '1' : '0'); applyBg(); redraw(); break;
         case 'raster': await rasterDialog(); break;
         case 'nums': {

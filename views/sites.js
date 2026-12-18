@@ -1,7 +1,7 @@
 // Baustellen: Übersicht aller Baustellen und je Baustelle alle Aufträge (Zuschnitt, Kantung, Aufmaß) mit Filter und „Neu hinzufügen“.
-import { esc, fmtDate, STATUS_DE } from '../lib/util.js?v=mxrke5e5';
-import { get, post, put } from '../lib/api.js?v=mxrke5e5';
-import { modal } from '../ui.js?v=mxrke5e5';
+import { esc, fmtDate, STATUS_DE } from '../lib/util.js?v=mxsuiobk';
+import { get, post, put } from '../lib/api.js?v=mxsuiobk';
+import { modal } from '../ui.js?v=mxsuiobk';
 
 const KIND = { profile: ['✂', 'Zuschnitt'], bend: ['📐', 'Kantung'], both: ['✂📐', 'Zuschnitt + Kantung'], survey: ['🏢', 'Aufmaß'] };
 const norm = (s) => String(s || '').toLowerCase();
