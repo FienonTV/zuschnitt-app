@@ -1,10 +1,10 @@
-import { esc, num, isoDay } from '../lib/util.js?v=mxt2wkbp';
-import { get, post, put } from '../lib/api.js?v=mxt2wkbp';
-import { optimizeMaterial } from '../lib/optimizer.js?v=mxt2wkbp';
-import { planHTML } from '../lib/planview.js?v=mxt2wkbp';
-import { modal, confirmBox } from '../ui.js?v=mxt2wkbp';
-import { bendSVG, openBendEditor, abwicklung, maßText, colorHex, lensText, seqText } from '../lib/bend.js?v=mxt2wkbp';
-import { planSheets, sheetHTML } from '../lib/sheetplan.js?v=mxt2wkbp';
+import { esc, num, isoDay } from '../lib/util.js?v=mxt383t6';
+import { get, post, put } from '../lib/api.js?v=mxt383t6';
+import { optimizeMaterial } from '../lib/optimizer.js?v=mxt383t6';
+import { planHTML } from '../lib/planview.js?v=mxt383t6';
+import { modal, confirmBox } from '../ui.js?v=mxt383t6';
+import { bendSVG, openBendEditor, abwicklung, maßText, colorHex, lensText, seqText } from '../lib/bend.js?v=mxt383t6';
+import { planSheets, sheetHTML } from '../lib/sheetplan.js?v=mxt383t6';
 
 const blankMat = () => ({ materialId: null, name: '', kerf: 3, stocks: [{ len: '', qty: '', price: '' }], parts: [{ label: '', len: '', qty: '' }] });
 
@@ -15,7 +15,7 @@ export async function mount(el, args, app) {
   const preKind = isNew && ['profile', 'bend'].includes(args[2]) ? args[2] : null;
   const sitesList = (await get('/api/sites').catch(() => [])).filter((x) => x.id && (!x.closed || x.id === preSite));
   const office = !!app.user.isOffice; // Büro: Optimieren mit Resten; Tablet: nur Aufträge erfassen
-  let masters = (await get('/api/materials')).filter((m) => m.active);
+  let masters = (await get('/api/materials')).filter((m) => m.active && m.kind !== 'facade');
   let o = { number: '', orderer: '', note: '', dueDate: '', coating: false, status: 'draft', data: { materials: [blankMat()] }, plan: null };
   if (id) {
     o = await get('/api/orders/' + id);

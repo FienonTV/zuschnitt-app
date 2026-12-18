@@ -1,9 +1,9 @@
-import { esc, fmtDateTime, isoDay, num } from '../lib/util.js?v=mxt2wkbp';
-import { get, post, put, del, session } from '../lib/api.js?v=mxt2wkbp';
-import { VARIABLES, SAMPLE_VARS, previewHTML, toZPL } from '../lib/label.js?v=mxt2wkbp';
-import { printZpl } from '../lib/printer.js?v=mxt2wkbp';
-import { modal, confirmBox, dl } from '../ui.js?v=mxt2wkbp';
-import { LOGO } from '../lib/assets.js?v=mxt2wkbp';
+import { esc, fmtDateTime, isoDay, num } from '../lib/util.js?v=mxt383t6';
+import { get, post, put, del, session } from '../lib/api.js?v=mxt383t6';
+import { VARIABLES, SAMPLE_VARS, previewHTML, toZPL } from '../lib/label.js?v=mxt383t6';
+import { printZpl } from '../lib/printer.js?v=mxt383t6';
+import { modal, confirmBox, dl } from '../ui.js?v=mxt383t6';
+import { LOGO } from '../lib/assets.js?v=mxt383t6';
 
 const TABS = [['materials', 'Materialien'], ['remnants', 'Reste'], ['prodmode', 'Produktion'], ['blech', 'Blech'], ['users', 'Mitarbeiter'], ['labels', 'Etiketten'], ['times', 'Zeiten'], ['settings', 'Mail &amp; Firma'], ['sim', 'Drucker-Simulator']];
 
@@ -43,8 +43,10 @@ async function users(box, app) {
 }
 
 // ---------------- Materialien ----------------
-async function materials(box, app) {
-  let list = await get('/api/materials');
+async function materials(outer, app) {
+  const box = document.createElement('div'), fbox = document.createElement('div'); outer.append(box, fbox); facadeMaterials(fbox, app);
+  const fetchList = async () => (await get('/api/materials')).filter((m) => m.kind !== 'facade');
+  let list = await fetchList();
   const card = (m) => `<div class="card" data-id="${m.id ?? ''}"><div class="row">
     <label class="f" style="flex:1;min-width:200px">Material<input data-k="name" value="${esc(m.name)}" style="font-weight:600"></label>
     <label class="f" style="width:110px">Schnittbreite<input data-k="kerf" inputmode="decimal" value="${esc(m.kerf)}"></label>
@@ -62,11 +64,11 @@ async function materials(box, app) {
     try {
       if (b.dataset.act === 'adds') { m.stocks.push({ len: '', qty: '', price: '' }); draw(); }
       else if (b.dataset.act === 'dels') { m.stocks.splice(+b.closest('tr').dataset.i, 1); draw(); }
-      else if (b.dataset.act === 'delete') { if (await confirmBox(`Material „${m.name}“ löschen? (Bestehende Aufträge behalten ihre Daten.)`, 'Löschen', 'Abbrechen', true)) { await del('/api/materials/' + m.id); list = await get('/api/materials'); draw(); } }
+      else if (b.dataset.act === 'delete') { if (await confirmBox(`Material „${m.name}“ löschen? (Bestehende Aufträge behalten ihre Daten.)`, 'Löschen', 'Abbrechen', true)) { await del('/api/materials/' + m.id); list = await fetchList(); draw(); } }
       else if (b.dataset.act === 'save') {
         const body = { name: m.name, kerf: num(m.kerf) || 0, active: m.active !== false, stocks: m.stocks.map((s) => ({ len: num(s.len), qty: num(s.qty), price: num(s.price) })).filter((s) => s.len > 0) };
         if (m.id) await put('/api/materials/' + m.id, body); else { await post('/api/materials', body); fresh = blank(); }
-        list = await get('/api/materials'); draw(); app.toast('Gespeichert', 'ok');
+        list = await fetchList(); draw(); app.toast('Gespeichert', 'ok');
       }
     } catch (err) { app.toast(err.message, 'err'); }
   });
@@ -154,7 +156,7 @@ async function remnants(box, app) {
       if (b.dataset.act === 'del') { if (await confirmBox(`Rest R${r.id} (${r.len} mm ${r.materialName}) entfernen?`, 'Entfernen', 'Abbrechen', true)) { await guarded((f) => del(`/api/remnants/${r.id}${f ? '?force=1' : ''}`)); await load(); } }
     } catch (err) { app.toast(err.message, 'err'); }
   });
-  [mats, list] = await Promise.all([get('/api/materials'), get('/api/remnants?all=1')]); draw();
+  [mats, list] = await Promise.all([get('/api/materials').then((l) => l.filter((m) => m.kind !== 'facade')), get('/api/remnants?all=1')]); draw();
 }
 
 // ---------------- Zeiten ----------------
@@ -329,4 +331,44 @@ async function labels(box, app) {
     } catch (err) { app.toast(err.message, 'err'); }
   });
   draw();
+}
+
+// Fassadenmaterialien (Aufmaß): Dicke, Maximalformate, Randabstände, Lochabstand min/max, Bohrdurchmesser je Unterkonstruktion
+async function facadeMaterials(box, app) {
+  const blank = () => ({ name: '', kind: 'facade', active: true, facade: { thickness: '', formats: [{ w: '', h: '' }], margins: { top: '', bottom: '', left: '', right: '' }, holeMin: '', holeMax: '', dia: { wood: '', alu: '' } } });
+  let list = [], fresh = blank();
+  const v = (x) => esc(x ?? '');
+  const card = (m) => { const f = m.facade; return `<div class="card" data-id="${m.id ?? ''}"><div class="row">
+    <label class="f" style="flex:1;min-width:200px">Fassadenmaterial<input data-k="name" value="${v(m.name)}" style="font-weight:600" placeholder="z. B. Equitone Natura 8 mm"></label>
+    <label class="f" style="width:110px">Dicke (mm)<input data-f="thickness" inputmode="decimal" value="${v(f.thickness)}"></label>
+    <label class="chk"><input type="checkbox" data-k="active" ${m.active !== false ? 'checked' : ''}>aktiv</label></div>
+    <div class="hint" style="margin:8px 0 2px">MAXIMALE PLATTENFORMATE (Breite × Höhe, mm)</div>
+    ${f.formats.map((x, i) => `<div class="row mid" data-i="${i}" style="margin-bottom:4px"><input data-fw inputmode="decimal" value="${v(x.w)}" placeholder="Breite" style="width:110px"> × <input data-fh inputmode="decimal" value="${v(x.h)}" placeholder="Höhe" style="width:110px"><button class="ghost danger" data-act="delfmt">✕</button></div>`).join('')}
+    <button class="ghost" data-act="addfmt">+ Format</button>
+    <div class="hint" style="margin:10px 0 2px">BOHRRASTER – Mindestabstand der Bohrungen zum Plattenrand (mm)</div>
+    <div class="row">${[['top', 'oben'], ['bottom', 'unten'], ['left', 'links'], ['right', 'rechts']].map(([k, l]) => `<label class="f" style="width:100px">${l}<input data-m="${k}" inputmode="decimal" value="${v(f.margins[k])}"></label>`).join('')}
+      <label class="f" style="width:150px">Lochabstand min (mm)<input data-f="holeMin" inputmode="decimal" value="${v(f.holeMin)}"></label><label class="f" style="width:150px">Lochabstand max (mm)<input data-f="holeMax" inputmode="decimal" value="${v(f.holeMax)}"></label></div>
+    <div class="hint" style="margin:10px 0 2px">BOHRDURCHMESSER (mm) je Unterkonstruktion</div>
+    <div class="row"><label class="f" style="width:150px">Holz-UK<input data-d="wood" inputmode="decimal" value="${v(f.dia.wood)}"></label><label class="f" style="width:150px">Aluminium-UK<input data-d="alu" inputmode="decimal" value="${v(f.dia.alu)}"></label></div>
+    <div class="toolbar"><span class="sp"></span>${m.id ? '<button class="danger" data-act="delete">Löschen</button>' : ''}<button class="pri" data-act="save">Speichern</button></div></div>`; };
+  const draw = () => { box.innerHTML = `<h2 style="margin:24px 0 6px">Fassadenmaterialien (Aufmaß)</h2><div class="info">Für die Fassadenplatten: Dicke, größtes Plattenformat, Bohrregeln und Bohrdurchmesser je Unterkonstruktion. Im Aufmaß werden die Materialien den Platten zugewiesen.</div>${list.map(card).join('')}<h2 style="margin:16px 0 6px">Neues Fassadenmaterial</h2>${card(fresh)}`; };
+  const find = (c) => (c.dataset.id ? list.find((m) => m.id === +c.dataset.id) : fresh);
+  const sync = (c) => { const m = find(c), f = m.facade; c.querySelectorAll('[data-k]').forEach((i) => { m[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; });
+    c.querySelectorAll('[data-f]').forEach((i) => { f[i.dataset.f] = i.value; }); c.querySelectorAll('[data-m]').forEach((i) => { f.margins[i.dataset.m] = i.value; }); c.querySelectorAll('[data-d]').forEach((i) => { f.dia[i.dataset.d] = i.value; });
+    c.querySelectorAll('[data-i]').forEach((r) => { const x = f.formats[+r.dataset.i]; x.w = r.querySelector('[data-fw]').value; x.h = r.querySelector('[data-fh]').value; }); return m; };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return; const c = b.closest('.card'); const m = sync(c);
+    try {
+      if (b.dataset.act === 'addfmt') { m.facade.formats.push({ w: '', h: '' }); draw(); }
+      else if (b.dataset.act === 'delfmt') { m.facade.formats.splice(+b.closest('[data-i]').dataset.i, 1); draw(); }
+      else if (b.dataset.act === 'delete') { if (await confirmBox(`Fassadenmaterial „${m.name}“ löschen? (Zuweisungen in Aufmaßen gehen verloren.)`, 'Löschen', 'Abbrechen', true)) { await del('/api/materials/' + m.id); await load(); } }
+      else if (b.dataset.act === 'save') {
+        const body = { name: m.name, kind: 'facade', active: m.active !== false, facade: m.facade };
+        if (m.id) await put('/api/materials/' + m.id, body); else { await post('/api/materials', body); fresh = blank(); }
+        await load(); app.toast('Gespeichert', 'ok');
+      }
+    } catch (err) { app.toast(err.message, 'err'); }
+  });
+  const load = async () => { list = (await get('/api/materials')).filter((m) => m.kind === 'facade').map((m) => ({ ...m, facade: { thickness: m.facade.thickness ?? '', formats: m.facade.formats?.length ? m.facade.formats : [{ w: '', h: '' }], margins: { top: m.facade.margins?.top ?? '', bottom: m.facade.margins?.bottom ?? '', left: m.facade.margins?.left ?? '', right: m.facade.margins?.right ?? '' }, holeMin: m.facade.holeMin ?? '', holeMax: m.facade.holeMax ?? '', dia: { wood: m.facade.dia?.wood ?? '', alu: m.facade.dia?.alu ?? '' } } })); draw(); };
+  await load();
 }

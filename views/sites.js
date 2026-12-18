@@ -1,7 +1,7 @@
 // Baustellen: Übersicht aller Baustellen und je Baustelle alle Aufträge (Zuschnitt, Kantung, Aufmaß) mit Filter und „Neu hinzufügen“.
-import { esc, fmtDate, STATUS_DE } from '../lib/util.js?v=mxt2wkbp';
-import { get, post, put } from '../lib/api.js?v=mxt2wkbp';
-import { modal } from '../ui.js?v=mxt2wkbp';
+import { esc, fmtDate, STATUS_DE } from '../lib/util.js?v=mxt383t6';
+import { get, post, put } from '../lib/api.js?v=mxt383t6';
+import { modal } from '../ui.js?v=mxt383t6';
 
 const KIND = { profile: ['✂', 'Zuschnitt'], bend: ['📐', 'Kantung'], both: ['✂📐', 'Zuschnitt + Kantung'], survey: ['🏢', 'Aufmaß'] };
 const norm = (s) => String(s || '').toLowerCase();
@@ -14,8 +14,9 @@ export async function mount(el, args, app) {
 const siteForm = (s = {}) => `<label class="f">Name der Baustelle *<input id="sn" value="${esc(s.name || '')}" placeholder="z. B. Kita Moers"></label>
   <label class="f" style="margin-top:8px">Vorgangsnummer<input id="sr" value="${esc(s.ref || '')}"></label>
   <label class="f" style="margin-top:8px">Ort / Adresse<input id="sp" value="${esc(s.place || '')}"></label>
-  <label class="f" style="margin-top:8px">Kunde<input id="sc" value="${esc(s.customer || '')}"></label>`;
-const readForm = (d) => ({ name: d.querySelector('#sn').value.trim(), ref: d.querySelector('#sr').value.trim(), place: d.querySelector('#sp').value.trim(), customer: d.querySelector('#sc').value.trim() });
+  <label class="f" style="margin-top:8px">Kunde<input id="sc" value="${esc(s.customer || '')}"></label>
+  <label class="f" style="margin-top:8px">Unterkonstruktion (Standard für das Aufmaß)<select id="su"><option value="alu" ${s.uk !== 'wood' ? 'selected' : ''}>Aluminium-UK</option><option value="wood" ${s.uk === 'wood' ? 'selected' : ''}>Holz-UK</option></select></label>`;
+const readForm = (d) => ({ name: d.querySelector('#sn').value.trim(), ref: d.querySelector('#sr').value.trim(), place: d.querySelector('#sp').value.trim(), customer: d.querySelector('#sc').value.trim(), uk: d.querySelector('#su').value });
 
 async function list(el, app) {
   let sites = [], q = '', show = 'open';
